@@ -1160,6 +1160,49 @@ body { width: 100%; max-width: 100%; overflow-x: hidden; position: relative; tou
 .ez-lesson.is-watched .ez-vdesc { color: rgba(187, 247, 208, 0.62); }
 .ez-lesson.is-locked .ez-vdesc { color: rgba(214, 228, 245, 0.45); }
 @media (max-width: 520px) { .ez-vdesc { font-size: 11px; line-height: 1.55; } }
+
+/* ---------- v8: cumulative review quizzes ---------- */
+.ez-qtimer { font-size: 12px; font-weight: 800; color: #7ee0a3; background: rgba(52,211,153,.12); border: 1px solid rgba(52,211,153,.35); border-radius: 999px; padding: 3px 10px; direction: ltr; white-space: nowrap; }
+.ez-qtimer.is-low { color: #ff8a80; background: rgba(255,59,48,.12); border-color: rgba(255,59,48,.45); animation: ez-glowpulse 1.2s ease-in-out infinite; }
+.ez-qtimer.is-off { color: rgba(214,228,245,.6); background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.15); animation: none; }
+.ez-qintro { margin: 10px 14px; font-size: 11.5px; line-height: 1.8; color: rgba(214,228,245,.85); background: rgba(167,139,250,.1); border: 1px solid rgba(167,139,250,.3); border-radius: 12px; padding: 9px 12px; }
+.ez-qs { display: flex; flex-direction: column; gap: 12px; padding: 4px 14px; }
+.ez-qq { background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.1); border-radius: 14px; padding: 11px 12px; }
+.ez-qq-t { font-size: 13px; font-weight: 700; line-height: 1.8; display: flex; gap: 8px; align-items: baseline; }
+.ez-qq-n { flex-shrink: 0; min-width: 22px; height: 22px; border-radius: 8px; background: rgba(87,167,232,.18); border: 1px solid rgba(87,167,232,.4); color: #7cc4ff; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; padding: 0 4px; }
+.ez-qcode { margin: 8px 0 2px; background: #08111f; border: 1px solid rgba(87,167,232,.25); border-radius: 10px; padding: 9px 11px; font-size: 12px; line-height: 1.7; overflow-x: auto; direction: ltr; text-align: left; color: #d6e6ff; }
+.ez-qcode code { font-family: 'Courier New', ui-monospace, monospace; }
+.ez-qq-opts { display: flex; flex-direction: column; gap: 7px; margin-top: 9px; }
+.ez-qo { display: flex; align-items: center; gap: 9px; width: 100%; text-align: start; background: rgba(255,255,255,.05); border: 1.5px solid rgba(255,255,255,.13); border-radius: 12px; padding: 9px 11px; color: #e8f1fb; font-size: 12.5px; font-weight: 600; cursor: pointer; font-family: inherit; line-height: 1.7; transition: border-color .15s ease, background .15s ease; }
+.ez-qo:hover { border-color: rgba(124,196,255,.5); }
+.ez-qo-l { flex-shrink: 0; width: 24px; height: 24px; border-radius: 8px; background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.2); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: #ffd43b; }
+.ez-qo-t { flex: 1; min-width: 0; }
+.ez-qo.is-sel { border-color: #57a7e8; background: rgba(87,167,232,.18); box-shadow: 0 0 12px rgba(87,167,232,.35); }
+.ez-qo.is-sel .ez-qo-l { background: #57a7e8; color: #08111f; border-color: #57a7e8; }
+.ez-qo.is-right { border-color: #34d399; background: rgba(52,211,153,.16); }
+.ez-qo.is-right .ez-qo-l { background: #34d399; color: #08111f; border-color: #34d399; }
+.ez-qo.is-wrong { border-color: #ff6b5e; background: rgba(255,59,48,.14); }
+.ez-qo.is-wrong .ez-qo-l { background: #ff6b5e; color: #fff; border-color: #ff6b5e; }
+.ez-qo:disabled { cursor: default; }
+.ez-qo-m { flex-shrink: 0; font-weight: 800; font-size: 13px; }
+.ez-qq-note { margin-top: 7px; font-size: 11px; color: #ffb3ab; }
+.ez-qresult { margin: 12px 14px 2px; text-align: center; background: rgba(255,212,59,.08); border: 1px solid rgba(255,212,59,.35); border-radius: 14px; padding: 12px; }
+.ez-qscore { font-size: 26px; font-weight: 800; color: #ffd43b; text-shadow: 0 0 18px rgba(255,212,59,.5); }
+.ez-qscore-sub { font-size: 12px; color: rgba(214,228,245,.85); margin-top: 3px; line-height: 1.8; }
+.ez-qfoot { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 14px 4px; }
+.ez-qfoot .ez-btn { width: 100%; padding: 12px; font-size: 14px; }
+.ez-qfoot .ez-player-note { text-align: center; }
+.ez-qfoot .ez-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* opaque quiz modal: solid panel over a dimmed backdrop, no background bleed-through */
+.ez-overlay.ez-qoverlay { background: rgba(3,8,16,.96); }
+.ez-overlay .ez-player.ez-quiz { background: linear-gradient(165deg, #0a1424 0%, #0d1c30 100%); border-color: rgba(124,196,255,.25); }
+/* stacked option rows: LTR code block above its Arabic explanation, no bidi interleaving at all */
+.ez-qo-t { display: block; }
+.ez-qo-row { display: block; padding: 3px 0; }
+.ez-qo-row + .ez-qo-row { border-top: 1px dashed rgba(255,255,255,.08); }
+.ez-qo-code { display: block; direction: ltr; text-align: left; font-family: ui-monospace, Consolas, monospace; background: rgba(124,196,255,.09); border: 1px solid rgba(124,196,255,.22); border-radius: 8px; padding: 3px 8px; margin: 0 0 3px; color: #9fd4ff; font-size: 13px; font-weight: 700; }
+.ez-qo-ar { display: block; direction: rtl; text-align: right; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -1198,6 +1241,7 @@ body { width: 100%; max-width: 100%; overflow-x: hidden; position: relative; tou
     </div>
 
     <div id="player-zone"></div>
+    <div id="quiz-zone"></div>
     <div id="next-zone"></div>
     <section class="ez-home">
         <div class="ez-home-head">
@@ -1394,6 +1438,16 @@ function normList(a, max) {
     });
     return out;
 }
+function normQuiz(q) {
+    const out = {};
+    if (q && typeof q === 'object') Object.keys(q).forEach(k => {
+        if (/^d\d+$/.test(k) && q[k] && typeof q[k] === 'object') {
+            const s = parseInt(q[k].s, 10), t = parseInt(q[k].t, 10);
+            if (isFinite(s) && isFinite(t) && t > 0 && s >= 0 && s <= t) out[k] = { s: s, t: t };
+        }
+    });
+    return out;
+}
 function todayKey() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function normDate(x) { return typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) && !isNaN(parseDate(x)) ? x : null; }
 function parseDate(k) { const p = String(k).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
@@ -1423,6 +1477,7 @@ function loadState() {
     return {
         v: STORE_VER, py: py, cmd: cmd,
         pyDate: normDates(raw.pyDate, py), cmdDate: normDates(raw.cmdDate, cmd),
+        quiz: normQuiz(raw.quiz),
         planDays: [30, 45, 60].indexOf(pd) >= 0 ? pd : 30,
         earlyDays: Math.max(0, parseInt(raw.earlyDays, 10) || 0),
         startDate: normDate(raw.startDate) || (raw.today && normDate(raw.today.date)) || todayKey()
@@ -1507,7 +1562,7 @@ function renderPlayer() {
         (watched ? '✓ اتشاف — اضغط للتراجع' : 'خلصت الفيديو ده ✓') + '</button>' +
         '<span class="ez-player-note">بيشتغل جوا نافذة فوق الصفحة — علّم عليه لما تخلص ✅</span></div></div></div>';
 }
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && player) closePlayer(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (quiz) closeQuiz(); else if (player) closePlayer(); } });
 
 let toastT = null;
 function toast(msg) {
@@ -1566,7 +1621,7 @@ function renderNext() {
     if (!nv) { z.innerHTML = '<div class="ez-next ez-next-done"><div class="ez-next-info"><span class="ez-next-tag">🏆 خلصت الكورسين!</span><span class="ez-next-sub">مبروك، كل الدروس اتعلّمت.</span></div></div>'; return; }
     const plan = buildPlan(state.planDays);
     const pd = plan.find(d => d.items.some(it => it.course === c && it.n === nv.n));
-    z.innerHTML = '<div class="ez-next"><div class="ez-next-info"><span class="ez-next-tag">▶ كمّل من حيث وقفت • Continue</span>' +
+    z.innerHTML = '<div class="ez-next"><div class="ez-next-info"><span class="ez-next-tag">' + (dayGated(pd) ? '🧪 اختبار مراجعة قبل اليوم الجديد' : '▶ كمّل من حيث وقفت • Continue') + '</span>' +
         '<span class="ez-next-title" dir="ltr">#' + String(nv.n).padStart(3, '0') + ' ' + esc(nv.title) + '</span>' +
         '<span class="ez-next-sub">' + (pd ? 'يوم ' + num(pd.day) + ' • ' : '') + (c === 'cmd' ? '💻 Command Line' : '🐍 Python') + (c === 'cmd' ? '' : ' • ' + esc(ns.titleAr)) + ' • ' + fmtDur(nv.dur) + '</span></div>' +
         '<button type="button" class="ez-next-play" aria-label="شغل الدرس الجاي" onclick="openPlayer(\'' + c + '\',' + nv.n + ')">▶</button></div>';
@@ -1604,7 +1659,10 @@ function syncPlayerButton() {
 }
 function openPlayer(course, n) {
     const v = VIDEO_BY_N[course][n];
-    if (v) { player = { course, n: v.n, id: v.id, title: v.title, dur: v.dur }; renderPlayer(); }
+    if (!v) return;
+    const pd = buildPlan(state.planDays).find(d => d.items.some(it => it.course === course && it.n === n));
+    if (dayGated(pd)) { openQuiz(pd); return; }
+    player = { course, n: v.n, id: v.id, title: v.title, dur: v.dur }; renderPlayer();
 }
 function closePlayer() { player = null; renderPlayer(); }
 // previous / next inside the player, in course order (Command Line first, then Python)
@@ -1787,16 +1845,18 @@ function renderPlan() {
     const tk = todayKey();
     const cur = plan[Math.min(Math.max(curDayNo(), 1), plan.length) - 1] || plan[plan.length - 1];
     const curDay = cur ? cur.key : '';
-    if (!planInit) { planInit = true; if (curDay) openDays[curDay] = true; }
+    if (!planInit) { planInit = true; if (curDay && !dayGated(cur)) openDays[curDay] = true; }
     const remDays = plan.filter(d => !isDoneDay(d)).length;
     document.getElementById('plan-progress').innerHTML = num(doneLessons + '/' + allLessons) + ' درس • ' + (remDays ? 'يوم ' + num(curDayNo() > effLen() ? effLen() + '+' : curDayNo()) + ' من ' + num(effLen()) + ' • فاضل ' + num(daysLeft()) + ' يوم • ينتهي ' + num(fmtDate(endDateKey())) : 'خلصت 🏆');
     let html = '';
     if (!plan.length) html = '<div class="ez-practice">🏆 خلصت كل الدروس، مفيش حاجة متبقية في الخطة.</div>';
     else html = '<div class="ez-practice">📌 كل يوم ليه دروسه وتطبيقه ثابتين من أول يوم: اللي يفوتك يفضل في يومه تخلّصه لمّا تقدر — مفيش درس بينتقل من يوم ليوم، والخطة مبتتقصّرش ولا بتتمدد لوحدها.</div>' +
-        '<div class="ez-practice">💡 علّم ✓ على اللي خلصته وهيتثبت في يومه لوحده — شيل العلامة من أي درس من غير ما يتأثر أي درس أو يوم تاني.</div>';
+        '<div class="ez-practice">💡 علّم ✓ على اللي خلصته وهيتثبت في يومه لوحده — شيل العلامة من أي درس من غير ما يتأثر أي درس أو يوم تاني.</div>' +
+        '<div class="ez-practice">🧪 كل يوم جديد بيتفتح باختبار مراجعة A/B/C/D بوقت على كل الأيام اللي قبله — تسلّمه ويفتح اليوم مهما كانت درجتك، والأسئلة بتزيد كل ما تقدّمت.</div>';
     plan.forEach(d => {
         const st = dayStats(d), done = st.total > 0 && st.done === st.total;
         const locked = d.items.length > 0 && d.items.every(it => isLocked(it.course));
+        const gated = dayGated(d);
         const expanded = !!openDays[d.key];
         const topics = dayTopics(d);
         const allCmd = d.items.length > 0 && d.items.every(it => it.course === 'cmd');
@@ -1810,7 +1870,7 @@ function renderPlan() {
             '<button type="button" class="ez-day-toggle" aria-expanded="' + expanded + '" onclick="toggleDayOpen(\'' + d.key + '\')">' +
             '<span class="ez-day-badge"><small>يوم</small><b>' + d.day + '</b></span>' +
             '<span class="ez-day-goal"><span class="ez-day-goal-sub">📅 ' + (isToday ? '<b>النهارده</b> • ' : '') + 'يوم ' + num(d.day) + ' • ' + esc(fmtDateAr(d.date)) + '</span><span class="ez-day-goal-main">' + goalMain + '</span>' +
-            '<span class="ez-day-goal-sub">' + (locked ? '🔒 مقفول لحد ما تخلص Command Line' : d.items.length ? 'دروس ' + num(d.items.length) + ' • ' + num(st.done + '/' + st.total) + ' اتعلّموا' + ' • ⏱ ' + num('~' + d.mins + ' د') + (d.assigns > 0 ? ' • 📝 ' + num(d.assigns) + ' تكليف' : '') : 'علّم على درس وهيتسجّل هنا') + '</span>' +
+            '<span class="ez-day-goal-sub">' + (locked ? '🔒 مقفول لحد ما تخلص Command Line' : gated ? '🧪 جاوب اختبار المراجعة عشان تفتح اليوم' : d.items.length ? 'دروس ' + num(d.items.length) + ' • ' + num(st.done + '/' + st.total) + ' اتعلّموا' + (quizDone(d.key) ? ' • 🧪 ' + num(state.quiz[d.key].s + '/' + state.quiz[d.key].t) : '') + ' • ⏱ ' + num('~' + d.mins + ' د') + (d.assigns > 0 ? ' • 📝 ' + num(d.assigns) + ' تكليف' : '') : 'علّم على درس وهيتسجّل هنا') + '</span>' +
             '<span class="ez-day-bar"><span style="width:' + (st.total ? Math.round(st.done / st.total * 100) : 0) + '%"></span></span></span>' +
             '<span class="ez-chev' + (expanded ? ' is-open' : '') + '">‹</span></button></div>' +
             '<div class="ez-acc' + (expanded ? ' is-open' : '') + '"><div class="ez-acc-inner">' + '<div class="ez-practice" dir="auto">' + esc(dayTask(d)) + (d.items.length ? ' (' + num(d.items.length) + ' دروس، ~' + num(d.mins) + ' د)' : '') + '</div>' + (d.practice ? '<div class="ez-practice">🎯 <b>تطبيق اليوم:</b> ' + esc(d.practice) + '</div>' : '') + '<div class="ez-day-lessons">';
@@ -1828,6 +1888,11 @@ function renderPlan() {
     document.getElementById('plan-hint').textContent = (state.planDays === 30 ? 'خطة مكثفة: حوالي ' : state.planDays === 45 ? 'خطة متوازنة: حوالي ' : 'خطة مريحة: حوالي ') + totMin + ' دقيقة مشاهدة + تطبيق عملي كل يوم.';
 }
 function toggleDayOpen(day) {
+    if (!openDays[day]) {
+        const d = buildPlan(state.planDays).find(x => x.key === day);
+        if (d && d.items.length && d.items.every(it => isLocked(it.course))) { lockedMsg(); return; }
+        if (dayGated(d)) { openQuiz(d); return; }
+    }
     openDays[day] = !openDays[day];
     const el = document.getElementById('day-' + day);
     el.querySelector('.ez-acc').classList.toggle('is-open', openDays[day]);
@@ -1837,7 +1902,7 @@ function toggleDayOpen(day) {
 function choosePlan(d) {
     if (state.planDays !== d) {
         if (state.py.length + state.cmd.length > 0 && !confirm('تغيير مدة الخطة هيصفّر كل الدروس اللي اتعلّمت وترجع من الصفر. تكمل؟')) return;
-        state.py = []; state.cmd = []; state.pyDate = {}; state.cmdDate = {};
+        state.py = []; state.cmd = []; state.pyDate = {}; state.cmdDate = {}; state.quiz = {};
         state.startDate = todayKey(); state.planDays = d; state.earlyDays = 0;
         for (const k in openDays) delete openDays[k];
         planInit = false;
@@ -1854,6 +1919,9 @@ function setStartDate(v) {
 function togglePlanDay(dayK) {
     const d = buildPlan(state.planDays).find(x => x.key === dayK);
     if (!d || !d.items.length) return;
+    const stq = dayStats(d);
+    if (d.items.every(it => isLocked(it.course)) && stq.done < stq.total) { lockedMsg(); return; }
+    if (dayGated(d) && stq.done < stq.total) { openQuiz(d); return; }
     const wasComplete = cmdComplete();
     const st = dayStats(d);
     // checking a day stamps its lessons with that day's date (today if the day is still in the future)
@@ -1886,6 +1954,2268 @@ function jumpToCurrent() {
     if (!openDays[cur.key]) toggleDayOpen(cur.key);
     const el = document.getElementById('day-' + cur.key);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* Cumulative review quiz bank - one pool per course section.
+   Each question carries v = the earliest video of its course whose content fully covers it.
+   A question only becomes eligible once the plan day holding that video is behind us. {v, q, code?, opts[4], a}. */
+const QUIZ_BANK = {
+ "command-line-course": [
+  {
+   "q": "إنت واقف جوه فولدر C:\\Users\\Amr وعايز تدخل فولدر Documents اللي جواه. إيه الأمر الصح؟",
+   "opts": [
+    "cd Documents",
+    "dir Documents",
+    "mkdir Documents",
+    "open Documents"
+   ],
+   "a": 0,
+   "v": 3
+  },
+  {
+   "q": "عايز تشوف كل الملفات والفولدرات الموجودة في الفولدر اللي إنت فيه دلوقتي. إيه الأمر؟",
+   "opts": [
+    "dir",
+    "cd",
+    "cls",
+    "echo"
+   ],
+   "a": 0,
+   "v": 3
+  },
+  {
+   "q": "إيه الفرق بين cd .. و cd \\ في التنقل؟",
+   "opts": [
+    {
+     "rows": [
+      [
+       "cd ..",
+       "بيرجع فولدر واحد لوره"
+      ],
+      [
+       "cd \\",
+       "فبيودّي لجذر البارتيشن"
+      ]
+     ]
+    },
+    "الاتنين بيرجعوا لجذر البارتيشن",
+    {
+     "rows": [
+      [
+       "cd \\",
+       "بيرجع فولدر واحد لوره"
+      ],
+      [
+       "cd ..",
+       "بيودّي للجذر"
+      ]
+     ]
+    },
+    "cd .. بيمسح الفولدر الحالي"
+   ],
+   "a": 0,
+   "v": 4
+  },
+  {
+   "q": "عايز تعمل فولدر جديد اسمه Python جوه الفولدر الحالي. إيه الأمر؟",
+   "opts": [
+    "mkdir Python",
+    "cd Python",
+    "new Python",
+    "touch Python"
+   ],
+   "a": 0,
+   "v": 4
+  },
+  {
+   "q": "عندك ملف اسمه old.txt وعايز تغيّر اسمه لـ new.txt في ويندوز. إيه الأمر؟",
+   "opts": [
+    "ren old.txt new.txt",
+    "ren new.txt old.txt",
+    "mv old.txt new.txt",
+    "copy old.txt new.txt"
+   ],
+   "a": 0,
+   "v": 7
+  },
+  {
+   "q": "أمر cls بيعمل إيه بالظبط؟",
+   "opts": [
+    "بينضّف شاشة الترمينال من غير ما يمسح أي ملف",
+    "بيمسح الفولدر الحالي بكل اللي فيه",
+    "بيقفل الترمينال",
+    "بيلغي آخر أمر اتنفّذ"
+   ],
+   "a": 0,
+   "v": 2
+  }
+ ],
+ "introduction-and-variables": [
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "x = 5\ny = \"5\"\nprint(type(x) == type(y))",
+   "opts": [
+    "False",
+    "True",
+    "Error",
+    "5"
+   ],
+   "a": 0,
+   "v": 6
+  },
+  {
+   "q": "إزاي تكتب تعليق (Comment) من سطر واحد في بايثون؟",
+   "opts": [
+    "# ده تعليق",
+    "// ده تعليق",
+    "<!-- ده تعليق -->",
+    "** ده تعليق **"
+   ],
+   "a": 0,
+   "v": 4
+  },
+  {
+   "q": "أي اسم متغير من دول صحيح ومقبول في بايثون؟",
+   "opts": [
+    "my_name",
+    "2name",
+    "my-name",
+    "my name"
+   ],
+   "a": 0,
+   "v": 8
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "print(\"Hello\" + \" \" + \"World\")",
+   "opts": [
+    "Hello World",
+    "HelloWorld",
+    "\"Hello\" + \"World\"",
+    "Error"
+   ],
+   "a": 0,
+   "v": 10
+  },
+  {
+   "q": "رمز الهروب \\n لما يتحط جوه نص بيعمل إيه؟",
+   "opts": [
+    "بينزّل اللي بعده في سطر جديد",
+    "بيدي مسافة Tab",
+    "بيطبع حرف n عادي",
+    "بيشيل السطر اللي قبله"
+   ],
+   "a": 0,
+   "v": 9
+  },
+  {
+   "q": "عايز تخزّن اسمك كنص وسنك كرقم. أي تعريف صحيح؟",
+   "opts": [
+    "name = \"Amr\" و age = 19",
+    "name = Amr و age = \"19\"",
+    "\"name\" = \"Amr\" و \"age\" = 19",
+    "name: \"Amr\" و age: 19"
+   ],
+   "a": 0,
+   "v": 7
+  }
+ ],
+ "strings-and-methods": [
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "name = \"Elzero\"\nprint(name[1])",
+   "opts": [
+    "l",
+    "E",
+    "e",
+    "El"
+   ],
+   "a": 0,
+   "v": 12
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "name = \"Elzero\"\nprint(name[0:3])",
+   "opts": [
+    "Elz",
+    "Elze",
+    "zer",
+    "elz"
+   ],
+   "a": 0,
+   "v": 12
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "msg = \"   Hello   \"\nprint(msg.strip())",
+   "opts": [
+    "Hello",
+    "   Hello   ",
+    "Hello   ",
+    "   Hello"
+   ],
+   "a": 0,
+   "v": 13
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "print(\"I Love Python\".split())",
+   "opts": [
+    "['I', 'Love', 'Python']",
+    "('I', 'Love', 'Python')",
+    "I Love Python",
+    "ILovePython"
+   ],
+   "a": 0,
+   "v": 14
+  },
+  {
+   "q": "عايز تطبع اسم وسن جوه جملة بـ f-string. أي سطر صح؟",
+   "opts": [
+    "print(f\"My name is {name} and I am {age}\")",
+    "print(\"My name is {name} and I am {age}\")",
+    "print(f\"My name is \" name \" and I am \" age)",
+    "print(\"My name is %name and I am %age\" f)"
+   ],
+   "a": 0,
+   "v": 18
+  },
+  {
+   "q": "إيه الفرق بين find() و index() في النصوص؟",
+   "opts": [
+    {
+     "rows": [
+      [
+       "find",
+       "بترجع -1 لو مش لاقية"
+      ],
+      [
+       "index",
+       "بتعمل Error"
+      ]
+     ]
+    },
+    {
+     "rows": [
+      [
+       "index",
+       "بترجع -1 لو مش لاقية"
+      ],
+      [
+       "find",
+       "بتعمل Error"
+      ]
+     ]
+    },
+    "مفيش فرق خالص",
+    {
+     "rows": [
+      [
+       "find",
+       "بتدور من الآخر"
+      ],
+      [
+       "index",
+       "بتدور من الأول"
+      ]
+     ]
+    }
+   ],
+   "a": 0,
+   "v": 14
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "name = \"OSamA\"\nprint(name.swapcase())",
+   "opts": [
+    "osAMa",
+    "OSAMA",
+    "osama",
+    "OSamA"
+   ],
+   "a": 0,
+   "v": 13
+  }
+ ],
+ "numbers-arithmetic-operators": [
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "print(10 % 3)",
+   "opts": [
+    "1",
+    "3",
+    "3.33",
+    "0"
+   ],
+   "a": 0,
+   "v": 20
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "print(2 ** 3)",
+   "opts": [
+    "8",
+    "6",
+    "9",
+    "23"
+   ],
+   "a": 0,
+   "v": 20
+  },
+  {
+   "q": "إيه ناتج الكود ده في بايثون 3؟",
+   "code": "print(7 / 2)",
+   "opts": [
+    "3.5",
+    "3",
+    "4",
+    "Error"
+   ],
+   "a": 0,
+   "v": 20
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "print(7 // 2)",
+   "opts": [
+    "3",
+    "3.5",
+    "4",
+    "1"
+   ],
+   "a": 0,
+   "v": 20
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "num = 159.650\nprint(int(num))",
+   "opts": [
+    "159",
+    "160",
+    "159.65",
+    "Error"
+   ],
+   "a": 0,
+   "v": 19
+  },
+  {
+   "q": "عايز تطبع الرقم 10 كـ float بعشر أرقام بعد العلامة (10.0000000000). أي سطر صح؟",
+   "opts": [
+    "print(\"%.10f\" % 10)",
+    "print(float(10, 10))",
+    "print(10 // 1.0000000000)",
+    "print(int(\"10.0000000000\"))"
+   ],
+   "a": 0,
+   "v": 19
+  }
+ ],
+ "list-methods": [
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "friends = [\"Osama\", \"Ahmed\", \"Sayed\"]\nprint(friends[-1])",
+   "opts": [
+    "Sayed",
+    "Osama",
+    "Ahmed",
+    "Error"
+   ],
+   "a": 0,
+   "v": 21
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "friends = [\"Osama\", \"Ahmed\", \"Sayed\", \"Ali\"]\nfriends.append(\"Mahmoud\")\nprint(len(friends))",
+   "opts": [
+    "5",
+    "4",
+    "6",
+    "Error"
+   ],
+   "a": 0,
+   "v": 22
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "nums = [1, 2, 3, 3, 4]\nnums.remove(3)\nprint(nums)",
+   "opts": [
+    "[1, 2, 3, 4]",
+    "[1, 2, 4]",
+    "[1, 2, 3, 3, 4]",
+    "[2, 3, 3, 4]"
+   ],
+   "a": 0,
+   "v": 22
+  },
+  {
+   "q": "إيه الفرق بين append() و extend()؟",
+   "opts": [
+    {
+     "rows": [
+      [
+       "append",
+       "بتضيف عنصر واحد في الآخر"
+      ],
+      [
+       "extend",
+       "بتضيف عناصر قايمة تانية واحد واحد"
+      ]
+     ]
+    },
+    {
+     "rows": [
+      [
+       "extend",
+       "بتضيف عنصر واحد"
+      ],
+      [
+       "append",
+       "بتدمج قايمة كاملة"
+      ]
+     ]
+    },
+    "مفيش فرق بينهم",
+    {
+     "rows": [
+      [
+       "append",
+       "بترتّب القايمة"
+      ],
+      [
+       "extend",
+       "مش بترتّب"
+      ]
+     ]
+    }
+   ],
+   "a": 0,
+   "v": 22
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "friends = [\"Sayed\", \"Ahmed\", \"Ramy\"]\nfriends.sort()\nprint(friends[0])",
+   "opts": [
+    "Ahmed",
+    "Sayed",
+    "Ramy",
+    "Error"
+   ],
+   "a": 0,
+   "v": 23
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "nums = [1, 2, 3]\nnums.insert(0, 100)\nprint(nums)",
+   "opts": [
+    "[100, 1, 2, 3]",
+    "[1, 2, 3, 100]",
+    "[1, 100, 2, 3]",
+    "Error"
+   ],
+   "a": 0,
+   "v": 22
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "a = [\"HTML\", \"CSS\"]\nb = [\"JS\", \"Python\"]\na.extend(b)\nprint(a)",
+   "opts": [
+    "['HTML', 'CSS', 'JS', 'Python']",
+    "['JS', 'Python', 'HTML', 'CSS']",
+    "[['HTML', 'CSS'], ['JS', 'Python']]",
+    "['HTML', 'CSS']"
+   ],
+   "a": 0,
+   "v": 22
+  }
+ ],
+ "tuples-methods": [
+  {
+   "q": "عايز تعمل Tuple فيها عنصر واحد بس. أي سطر صح؟",
+   "opts": [
+    "t = (\"Osama\",)",
+    "t = (\"Osama\")",
+    "t = tuple(\"Osama\")",
+    "t = [\"Osama\"]"
+   ],
+   "a": 0,
+   "v": 24
+  },
+  {
+   "q": "ليه الـ Tuple بتتفضّل أحيانًا عن الـ List؟",
+   "opts": [
+    "لأنها ثابتة متتغيرش فبتحمي البيانات، وأسرع شوية",
+    "لأنها بتقبل تكرار العناصر",
+    "لأن فيها Methods أكتر",
+    "لأنها بترتّب نفسها تلقائي"
+   ],
+   "a": 0,
+   "v": 24
+  },
+  {
+   "q": "إيه اللي هيحصل لما الكود ده يتنفّذ؟",
+   "code": "t = (1, 2, 3)\nt[0] = 100\nprint(t)",
+   "opts": [
+    "Error لأن الـ Tuple متتعدّلش",
+    "(100, 2, 3)",
+    "(1, 2, 3)",
+    "[100, 2, 3]"
+   ],
+   "a": 0,
+   "v": 24
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "t = (10, 20, 30, 40)\na, b, c, d = t\nprint(b + d)",
+   "opts": [
+    "60",
+    "30",
+    "50",
+    "Error"
+   ],
+   "a": 0,
+   "v": 24
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "a = (1, 2, 3)\nb = (\"A\", \"B\", \"C\")\nc = a + b\nprint(len(c))",
+   "opts": [
+    "6",
+    "3",
+    "2",
+    "Error"
+   ],
+   "a": 0,
+   "v": 24
+  }
+ ],
+ "set-dictionary-methods": [
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "nums = [1, 2, 3, 3, 4, 5, 1]\nprint(set(nums))",
+   "opts": [
+    "{1, 2, 3, 4, 5}",
+    "{1, 2, 3, 3, 4, 5, 1}",
+    "[1, 2, 3, 4, 5]",
+    "Error"
+   ],
+   "a": 0,
+   "v": 26
+  },
+  {
+   "q": "إيه الفرق بين remove() و discard() في الـ Set؟",
+   "opts": [
+    {
+     "rows": [
+      [
+       "remove",
+       "بتعمل Error لو العنصر مش موجود"
+      ],
+      [
+       "discard",
+       "بتعدّي عادي"
+      ]
+     ]
+    },
+    {
+     "rows": [
+      [
+       "discard",
+       "بتمسح كل العناصر"
+      ],
+      [
+       "remove",
+       "بتمسح عنصر واحد"
+      ]
+     ]
+    },
+    "مفيش فرق بينهم",
+    {
+     "rows": [
+      [
+       "remove",
+       "بترجع العنصر المحذوف"
+      ],
+      [
+       "discard",
+       "مش بترجع حاجة"
+      ]
+     ]
+    }
+   ],
+   "a": 0,
+   "v": 27
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "person = {\n\"name\": \"Amr\",\n\"age\": 19}\nprint(person[\"name\"])",
+   "opts": [
+    "Amr",
+    "name",
+    "19",
+    "Error"
+   ],
+   "a": 0,
+   "v": 30
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "skills = {\"HTML\": \"90%\"}\nskills[\"CSS\"] = \"80%\"\nprint(len(skills))",
+   "opts": [
+    "2",
+    "1",
+    "3",
+    "Error"
+   ],
+   "a": 0,
+   "v": 30
+  },
+  {
+   "q": "عايز تقرا قيمة مفتاح من Dictionary من غير ما يحصل Error لو المفتاح مش موجود. إيه الأفضل؟",
+   "opts": [
+    "d.get(\"key\")",
+    "d[\"key\"]",
+    "d.key",
+    "d->\"key\""
+   ],
+   "a": 0,
+   "v": 31
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "a = {1, 2, 3}\nb = {1, 2, 3, 4, 5, 6}\nprint(a.issubset(b))",
+   "opts": [
+    "True",
+    "False",
+    "Error",
+    "{1, 2, 3}"
+   ],
+   "a": 0,
+   "v": 29
+  }
+ ],
+ "operators-type-conversion": [
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "print(bool(\"\"))",
+   "opts": [
+    "False",
+    "True",
+    "Error",
+    "None"
+   ],
+   "a": 0,
+   "v": 33
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "num = \"10\"\nprint(int(num) + 5)",
+   "opts": [
+    "15",
+    "105",
+    "Error",
+    "\"15\""
+   ],
+   "a": 0,
+   "v": 37
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "x = 10\ny = 20\nprint(x > 5 and y > 15)",
+   "opts": [
+    "True",
+    "False",
+    "Error",
+    "20"
+   ],
+   "a": 0,
+   "v": 34
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "print(5 == \"5\")",
+   "opts": [
+    "False",
+    "True",
+    "Error",
+    "5"
+   ],
+   "a": 0,
+   "v": 36
+  },
+  {
+   "q": "إيه الفرق بين = و == في بايثون؟",
+   "opts": [
+    "= بتخزّن قيمة في متغير، و == بتقارن بين قيمتين",
+    "== بتخزّن قيمة، و = بتقارن",
+    "مفيش فرق بينهم",
+    "= للنصوص و == للأرقام"
+   ],
+   "a": 0,
+   "v": 36
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "print(int(10.9))",
+   "opts": [
+    "10",
+    "11",
+    "10.9",
+    "Error"
+   ],
+   "a": 0,
+   "v": 37
+  }
+ ],
+ "user-input-practice": [
+  {
+   "q": "دالة input() بترجع المدخل بنوع إيه دايمًا؟",
+   "opts": [
+    "String",
+    "Integer",
+    "حسب اللي المستخدم كتب",
+    "Float"
+   ],
+   "a": 0,
+   "v": 38
+  },
+  {
+   "q": "لو المستخدم كتب \"   amr   \" إيه اللي هيتطبع؟",
+   "code": "name = input(\"Name: \")\nprint(\"Hello \" + name.strip().capitalize())",
+   "opts": [
+    "Hello Amr",
+    "Hello    amr   ",
+    "Hello AMR",
+    "Hello amr"
+   ],
+   "a": 0,
+   "v": 38
+  },
+  {
+   "q": "عايز تقرا سن الشخص وتضيف عليه سنة. أي سطر صح؟",
+   "opts": [
+    "age = int(input(\"Age: \")) + 1",
+    "age = input(\"Age: \") + 1",
+    "age = input(int(\"Age: \")) + 1",
+    "age = str(input(\"Age: \")) + 1"
+   ],
+   "a": 0,
+   "v": 38
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "email = \"  Amr@GMAIL.com  \"\nprint(email.strip().lower())",
+   "opts": [
+    "amr@gmail.com",
+    "Amr@GMAIL.com",
+    "amr@GMAIL.com",
+    "  amr@gmail.com  "
+   ],
+   "a": 0,
+   "v": 39
+  }
+ ],
+ "control-flow": [
+  {
+   "q": "إيه اللي هيتطبع من الكود ده؟",
+   "code": "age = 17\nif age > 16:\n    print(\"OK\")\nelse:\n    print(\"No\")",
+   "opts": [
+    "OK",
+    "No",
+    "مش هيتطبع حاجة",
+    "Error"
+   ],
+   "a": 0,
+   "v": 41
+  },
+  {
+   "q": "إيه اللي هيتطبع من الكود ده؟",
+   "code": "x = 10\nif x > 10:\n    print(\"A\")\nelif x == 10:\n    print(\"B\")\nelse:\n    print(\"C\")",
+   "opts": [
+    "B",
+    "A",
+    "C",
+    "Error"
+   ],
+   "a": 0,
+   "v": 41
+  },
+  {
+   "q": "عايز شرط مختصر في سطر واحد (Ternary Operator) يحدد رسالة حسب السن. أي سطر صح؟",
+   "opts": [
+    "print(\"Big\" if age > 16 else \"Small\")",
+    "print(if age > 16 \"Big\" else \"Small\")",
+    "print(\"Big\" when age > 16 else \"Small\")",
+    "print(age > 16 ? \"Big\" : \"Small\")"
+   ],
+   "a": 0,
+   "v": 43
+  },
+  {
+   "q": "إيه اللي هيتطبع من الكود ده؟",
+   "code": "name = \"Amr\"\nif \"mr\" in name:\n    print(\"Found\")",
+   "opts": [
+    "Found",
+    "مش هيتطبع حاجة",
+    "Error",
+    "False"
+   ],
+   "a": 0,
+   "v": 45
+  },
+  {
+   "q": "عايز تتأكد إن اللي المستخدم كتبه أرقام بس قبل ما تحوّله لـ int. إيه الدالة المناسبة؟",
+   "opts": [
+    "text.isdigit()",
+    "text.isnum()",
+    "text == int",
+    "type(text) == \"int\""
+   ],
+   "a": 0,
+   "v": 41
+  }
+ ],
+ "loop-while-training": [
+  {
+   "q": "إيه اللي هيتطبع من الكود ده؟",
+   "code": "num = 3\nwhile num > 0:\n    print(num)\n    num -= 1",
+   "opts": [
+    "3 ثم 2 ثم 1",
+    "3 ثم 2 ثم 1 ثم 0",
+    "لوب مبيخلّصش",
+    "1 ثم 2 ثم 3"
+   ],
+   "a": 0,
+   "v": 47
+  },
+  {
+   "q": "لو نسيت السطر num -= 1 في الكود ده، إيه اللي بيحصل؟",
+   "opts": [
+    "لوب مبيخلّصش (Infinite Loop)",
+    "بيطبع 3 وبيوقف لوحده",
+    "بيطبع أرقام عشوائية",
+    "بيطلع Error"
+   ],
+   "a": 0,
+   "v": 47,
+   "code": "num = 3\nwhile num > 0:\n    print(num)\n    num -= 1"
+  },
+  {
+   "q": "إيه ترتيب الطباعة في الكود ده؟",
+   "code": "skills = [\"HTML\", \"CSS\", \"JS\"]\nwhile skills:\n    print(skills.pop())",
+   "opts": [
+    "JS ثم CSS ثم HTML",
+    "HTML ثم CSS ثم JS",
+    "Error",
+    "مش هيتطبع حاجة"
+   ],
+   "a": 0,
+   "v": 48
+  },
+  {
+   "q": "إيه اللي هيتطبع من الكود ده؟",
+   "code": "num = 0\nwhile num < 5:\n    num += 1\n    if num == 3:\n        continue\n    print(num)",
+   "opts": [
+    "1 2 4 5",
+    "1 2 3 4 5",
+    "1 2",
+    "3 بس"
+   ],
+   "a": 0,
+   "v": 48
+  },
+  {
+   "q": "إيه اللي هيتطبع من الكود ده؟",
+   "code": "x = 0\nwhile x < 10:\n    x += 1\n    if x == 4:\n        break\nprint(x)",
+   "opts": [
+    "4",
+    "10",
+    "3",
+    "0"
+   ],
+   "a": 0,
+   "v": 48
+  }
+ ],
+ "loop-for-training": [
+  {
+   "q": "إيه اللي هيتطبع من الكود ده؟",
+   "code": "for n in range(3):\n    print(n)",
+   "opts": [
+    "0 ثم 1 ثم 2",
+    "1 ثم 2 ثم 3",
+    "0 ثم 1 ثم 2 ثم 3",
+    "1 ثم 2"
+   ],
+   "a": 0,
+   "v": 51
+  },
+  {
+   "q": "إيه اللي هيتطبع من الكود ده؟",
+   "code": "for n in range(1, 10, 2):\n    print(n)",
+   "opts": [
+    "1 3 5 7 9",
+    "2 4 6 8",
+    "كل الأرقام من 1 لـ 10",
+    "1 3 5 7 9 10"
+   ],
+   "a": 0,
+   "v": 51
+  },
+  {
+   "q": "إيه اللي هيتطبع من الكود ده؟",
+   "code": "name = \"Amr\"\nfor ch in name:\n    print(ch)",
+   "opts": [
+    "A ثم m ثم r كل حرف في سطر",
+    "Amr في سطر واحد",
+    "0 1 2",
+    "Error"
+   ],
+   "a": 0,
+   "v": 51
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "nums = [1, 2, 3, 4, 5]\ntotal = 0\nfor n in nums:\n    if n % 2 == 0:\n        continue\n    total += n\nprint(total)",
+   "opts": [
+    "9",
+    "15",
+    "6",
+    "5"
+   ],
+   "a": 0,
+   "v": 54
+  },
+  {
+   "q": "عايز تطبع أرقام من 1 لـ 20 وتخلي الأصغر من 10 بصفر قبلها (01، 02...). أنسب Method اتعلمتها؟",
+   "opts": [
+    "str(n).zfill(2)",
+    "n + \"0\"",
+    "\"0\" * n",
+    "int(\"0\" + str(n))"
+   ],
+   "a": 0,
+   "v": 51
+  },
+  {
+   "q": "إيه اللي هيتطبع من الكود ده؟",
+   "code": "for i in range(1, 3):\n    for j in range(1, 3):\n        print(i * j)",
+   "opts": [
+    "1 2 2 4",
+    "1 2 3 4",
+    "1 4",
+    "2 4"
+   ],
+   "a": 0,
+   "v": 53
+  }
+ ],
+ "function": [
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "def add(a, b):\n    return a + b\n\nprint(add(2, 3))",
+   "opts": [
+    "5",
+    "23",
+    "Error",
+    "None"
+   ],
+   "a": 0,
+   "v": 56
+  },
+  {
+   "q": "الدالة اللي بتخلص من غير return بترجع إيه؟",
+   "opts": [
+    "None",
+    "0",
+    "False",
+    "Error"
+   ],
+   "a": 0,
+   "v": 56
+  },
+  {
+   "q": "إيه اللي هيتطبع من الكود ده؟",
+   "code": "def greet(name=\"Guest\"):\n    print(\"Hello \" + name)\n\ngreet()",
+   "opts": [
+    "Hello Guest",
+    "Hello name",
+    "Error",
+    "Hello"
+   ],
+   "a": 0,
+   "v": 59
+  },
+  {
+   "q": "دالة متعرّفة بتلات Parameters من غير قيم افتراضية، وناديتها بقيمتين بس. إيه اللي بيحصل؟",
+   "opts": [
+    "Error لأن عدد الـ Arguments ناقص",
+    "بتشتغل عادي وتتجاهل التالت",
+    "بترجع None",
+    "بتحط القيمة التالتة صفر"
+   ],
+   "a": 0,
+   "v": 57
+  },
+  {
+   "q": "إيه اللي هيتطبع من الكود ده؟",
+   "code": "def f(x):\n    return x * 2\n    print(\"Done\")\n\nprint(f(5))",
+   "opts": [
+    "10 بس، و Done مش هتتطبع",
+    "Done ثم 10",
+    "10 ثم Done",
+    "Error"
+   ],
+   "a": 0,
+   "v": 56
+  },
+  {
+   "q": "إيه الفرق بين Parameter و Argument؟",
+   "opts": [
+    "الـ Parameter هو الاسم في تعريف الدالة، والـ Argument هو القيمة اللي بتتبعت عند النداء",
+    "مفيش فرق بينهم",
+    "الـ Argument في التعريف والـ Parameter في النداء",
+    "الـ Parameter للأرقام بس"
+   ],
+   "a": 0,
+   "v": 57
+  }
+ ],
+ "packing-recursion-lambda": [
+  {
+   "q": "إيه اللي هيتطبع من الكود ده؟",
+   "code": "def add(*nums):\n    print(nums)\n\nadd(1, 2, 3)",
+   "opts": [
+    "(1, 2, 3)",
+    "[1, 2, 3]",
+    "1 2 3",
+    "Error"
+   ],
+   "a": 0,
+   "v": 60
+  },
+  {
+   "q": "إيه اللي هيتطبع من الكود ده؟",
+   "code": "def show(**skills):\n    print(skills)\n\nshow(HTML=\"90%\", CSS=\"80%\")",
+   "opts": [
+    "{'HTML': '90%', 'CSS': '80%'}",
+    "('HTML', 'CSS')",
+    "HTML CSS",
+    "Error"
+   ],
+   "a": 0,
+   "v": 60
+  },
+  {
+   "q": "الـ Recursion يعني إيه؟",
+   "opts": [
+    "دالة بتنادي نفسها لحد ما توصل لحالة توقف",
+    "دالة بتنادي دالة تانية",
+    "لوب مبيخلّصش",
+    "دالة من غير return"
+   ],
+   "a": 0,
+   "v": 63
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "double = lambda x: x * 2\nprint(double(5))",
+   "opts": [
+    "10",
+    "x * 2",
+    "25",
+    "Error"
+   ],
+   "a": 0,
+   "v": 64
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "def fact(n):\n    if n == 1:\n        return 1\n    return n * fact(n - 1)\n\nprint(fact(4))",
+   "opts": [
+    "24",
+    "10",
+    "4",
+    "Error"
+   ],
+   "a": 0,
+   "v": 63
+  }
+ ],
+ "files-handling": [
+  {
+   "q": "فتحت ملف قديم فيه بيانات بالوضع \"w\". إيه اللي هيحصل للبيانات القديمة؟",
+   "opts": [
+    "هتتمسح ويبدأ الكتابة من الأول",
+    "هتفضل والجديد يتضاف بعدها",
+    "هيطلع Error",
+    "هيتعملها Backup تلقائي"
+   ],
+   "a": 0,
+   "v": 67
+  },
+  {
+   "q": "إيه الفرق بين الوضع \"a\" و \"w\" في open؟",
+   "opts": [
+    {
+     "rows": [
+      [
+       "\"a\"",
+       "بيضيف في آخر الملف من غير مسح"
+      ],
+      [
+       "\"w\"",
+       "بيمسح المحتوى ويكتب من جديد"
+      ]
+     ]
+    },
+    {
+     "rows": [
+      [
+       "\"w\"",
+       "بيضيف في الآخر"
+      ],
+      [
+       "\"a\"",
+       "بيمسح"
+      ]
+     ]
+    },
+    {
+     "rows": [
+      [
+       "\"a\"",
+       "للقراءة"
+      ],
+      [
+       "\"w\"",
+       "للكتابة"
+      ]
+     ]
+    },
+    "مفيش فرق بينهم"
+   ],
+   "a": 0,
+   "v": 67
+  },
+  {
+   "q": "لو الملف test.txt مش موجود، إيه اللي بيحصل من الكود ده؟",
+   "code": "f = open(\"test.txt\", \"w\")\nf.write(\"Hello\")\nf.close()",
+   "opts": [
+    "بايثون بتنشئ الملف تلقائي",
+    "Error لأن الملف مش موجود",
+    "بيتعمل مجلد جديد",
+    "مش بيحصل حاجة"
+   ],
+   "a": 0,
+   "v": 67
+  },
+  {
+   "q": "عايز تقرا الملف كله وتخزّن الأسطر في List. إيه الدالة المناسبة؟",
+   "opts": [
+    "readlines()",
+    "readline()",
+    "read()",
+    "split()"
+   ],
+   "a": 0,
+   "v": 66
+  },
+  {
+   "q": "ليه مهم تعمل close() للملف بعد ما تخلص؟",
+   "opts": [
+    "عشان تتأكد إن التغييرات اتحفظت وتسيب موارد الجهاز",
+    "عشان الملف متتمسحش",
+    "عشان تقدر تفتحه بنفس الاسم بس",
+    "مش مهمة، بايثون بتقفل فورًا"
+   ],
+   "a": 0,
+   "v": 65
+  }
+ ],
+ "built-in-functions": [
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "print(max(0, 3, 10, 2, -100, -23, 9))",
+   "opts": [
+    "10",
+    "9",
+    "-100",
+    "0"
+   ],
+   "a": 0,
+   "v": 70
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "print(round(10.67, 1))",
+   "opts": [
+    "10.7",
+    "10.6",
+    "11",
+    "10.67"
+   ],
+   "a": 0,
+   "v": 70
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "print(abs(-10) + abs(-5))",
+   "opts": [
+    "15",
+    "-15",
+    "5",
+    "Error"
+   ],
+   "a": 0,
+   "v": 70
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "print(list(range(5)))",
+   "opts": [
+    "[0, 1, 2, 3, 4]",
+    "[1, 2, 3, 4, 5]",
+    "[0, 1, 2, 3, 4, 5]",
+    "(0, 1, 2, 3, 4)"
+   ],
+   "a": 0,
+   "v": 70
+  },
+  {
+   "q": "all() بترجع True امتى؟",
+   "opts": [
+    "لو كل عناصر القايمة قيمتها True",
+    "لو عنصر واحد على الأقل True",
+    "لو فيها عنصر واحد False",
+    "لو القايمة كلها أرقام"
+   ],
+   "a": 0,
+   "v": 69
+  },
+  {
+   "q": "إيه اللي هيتطبع من الكود ده؟",
+   "code": "names = [\"Ahmed\", \"Sayed\"]\nfor i, name in enumerate(names, 1):\n    print(i, name)",
+   "opts": [
+    "1 Ahmed ثم 2 Sayed",
+    "0 Ahmed ثم 1 Sayed",
+    "Ahmed 1 ثم Sayed 2",
+    "Error"
+   ],
+   "a": 0,
+   "v": 71
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "print(bin(5))",
+   "opts": [
+    "0b101",
+    "101",
+    "5",
+    "0b5"
+   ],
+   "a": 0,
+   "v": 69
+  }
+ ],
+ "map-filter-reduce": [
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "def rev(s):\n    return s[::-1]\n\nprint(list(map(rev, [\"abc\", \"xyz\"])))",
+   "opts": [
+    "['cba', 'zyx']",
+    "['abc', 'xyz']",
+    "cbazyx",
+    "Error"
+   ],
+   "a": 0,
+   "v": 72
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "names = [\"Osama\", \"Omar\", \"Ali\"]\nres = filter(lambda n: n.endswith(\"r\"), names)\nprint(list(res))",
+   "opts": [
+    "['Omar']",
+    "['Osama', 'Omar']",
+    "['Ali']",
+    "['Osama']"
+   ],
+   "a": 0,
+   "v": 73
+  },
+  {
+   "q": "reduce() موجودة فين عشان تقدر تستخدمها؟",
+   "opts": [
+    "في موديول functools ولازم تستوردها",
+    "جاهزة في بايثون من غير import",
+    "في موديول math",
+    "في موديول random"
+   ],
+   "a": 0,
+   "v": 74
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "nums = [1, 2, 3, 4]\nres = map(lambda n: n * 2, nums)\nprint(list(res))",
+   "opts": [
+    "[2, 4, 6, 8]",
+    "[1, 2, 3, 4]",
+    "[3, 5, 7, 9]",
+    "Error"
+   ],
+   "a": 0,
+   "v": 72
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "from functools import reduce\nnums = [1, 2, 3, 4]\nprint(reduce(lambda a, b: a * b, nums))",
+   "opts": [
+    "24",
+    "10",
+    "[1, 2, 3, 4]",
+    "Error"
+   ],
+   "a": 0,
+   "v": 74
+  }
+ ],
+ "modules-packages": [
+  {
+   "q": "عايز تستورد موديول random وتستخدمه في الكود. أي سطر صح؟",
+   "opts": [
+    "import random",
+    "include random",
+    "using random",
+    "import random()"
+   ],
+   "a": 0,
+   "v": 76
+  },
+  {
+   "q": "عايز تستورد دالة واحدة بس اسمها say_welcome من ملف my_mod.py. أي سطر صح؟",
+   "opts": [
+    "from my_mod import say_welcome",
+    "import say_welcome from my_mod",
+    "import my_mod.say_welcome",
+    "from say_welcome import my_mod"
+   ],
+   "a": 0,
+   "v": 77
+  },
+  {
+   "q": "عايز تستورد الدالة باسم جديد new_welcome. أي سطر صح؟",
+   "opts": [
+    "from my_mod import say_welcome as new_welcome",
+    "import my_mod.say_welcome new_welcome",
+    "from my_mod import say_welcome = new_welcome",
+    "rename say_welcome to new_welcome"
+   ],
+   "a": 0,
+   "v": 77
+  },
+  {
+   "q": "الموديول الخاص بيك في بايثون هو في الأساس إيه؟",
+   "opts": [
+    "ملف .py عادي فيه دوال تقدر تستوردها في ملف تاني",
+    "ملف .txt فيه أوامر",
+    "برنامج لازم يتثبّت بـ pip",
+    "فولدر لازم يتسجّل في بايثون"
+   ],
+   "a": 0,
+   "v": 77
+  },
+  {
+   "q": "الأمر pip install requests بيعمل إيه؟",
+   "opts": [
+    "بينزّل ويثبّت باكدج requests من PyPI",
+    "بيحذف الباكدج",
+    "بيشغّل مكتبة requests",
+    "بيعمل ملف requests.py"
+   ],
+   "a": 0,
+   "v": 78
+  }
+ ],
+ "date-time": [
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "from datetime import date\nd1 = date(2021, 6, 25)\nd2 = date(2021, 8, 10)\nprint((d2 - d1).days)",
+   "opts": [
+    "46",
+    "45",
+    "47",
+    "Error"
+   ],
+   "a": 0,
+   "v": 79
+  },
+  {
+   "q": "عايز تطبع التاريخ بصيغة 10 / Aug / 21. أي تنسيق strftime صح؟",
+   "opts": [
+    "%d / %b / %y",
+    "%d / %m / %Y",
+    "%D / %B / %Y",
+    "%dd / %mm / %yy"
+   ],
+   "a": 0,
+   "v": 80
+  },
+  {
+   "q": "طرح تاريخين من بعض (date - date) بيرجع كائن من نوع إيه؟",
+   "opts": [
+    "timedelta",
+    "date",
+    "int",
+    "datetime"
+   ],
+   "a": 0,
+   "v": 79
+  },
+  {
+   "q": "السطر ده بيطبع إيه؟",
+   "code": "from datetime import datetime\nprint(datetime.now().year)",
+   "opts": [
+    "السنة الحالية كرقم",
+    "تاريخ النهارده كامل",
+    "Error",
+    "الشهر الحالي"
+   ],
+   "a": 0,
+   "v": 79
+  }
+ ],
+ "generators-decorators": [
+  {
+   "q": "إيه الفرق بين return و yield جوه دالة؟",
+   "opts": [
+    {
+     "rows": [
+      [
+       "return",
+       "بتنهي الدالة"
+      ],
+      [
+       "yield",
+       "بترجع قيمة وتفضل الدالة مكمّلة من مكانها"
+      ]
+     ]
+    },
+    {
+     "rows": [
+      [
+       "yield",
+       "بتنهي الدالة"
+      ],
+      [
+       "return",
+       "بتكمّل"
+      ]
+     ]
+    },
+    "مفيش فرق بينهم",
+    {
+     "rows": [
+      [
+       "yield",
+       "للطباعة"
+      ],
+      [
+       "return",
+       "للحسابات"
+      ]
+     ]
+    }
+   ],
+   "a": 0,
+   "v": 82
+  },
+  {
+   "q": "إيه اللي هيتطبع من الكود ده؟",
+   "code": "def gen():\n    yield 1\n    yield 2\n\ng = gen()\nprint(next(g))\nprint(next(g))",
+   "opts": [
+    "1 ثم 2",
+    "2 ثم 1",
+    "1 ثم 1",
+    "Error"
+   ],
+   "a": 0,
+   "v": 82
+  },
+  {
+   "q": "شكل استخدام الـ Decorator في الكود بيكون إزاي؟",
+   "opts": [
+    "@decorator فوق تعريف الدالة",
+    "#decorator فوق الدالة",
+    "decorator() تحت الدالة",
+    "$decorator قبل الدالة"
+   ],
+   "a": 0,
+   "v": 83
+  },
+  {
+   "q": "فايدة الـ Decorator الأساسية إيه؟",
+   "opts": [
+    "تضيف سلوك لدالة من غير ما تعدّل كودها الأصلي",
+    "تسرّع تنفيذ أي دالة",
+    "تحوّل الدالة لكلاس",
+    "تحذف الدوال المكررة"
+   ],
+   "a": 0,
+   "v": 83
+  },
+  {
+   "q": "ميزة الـ Generator عن الـ List لما تتعامل مع بيانات ضخمة؟",
+   "opts": [
+    "بيولّد القيم واحدة واحدة وقت الحاجة فمبيشيلّش الذاكرة",
+    "بيخزّن كل القيم مرة واحدة",
+    "بيرتّب البيانات تلقائي",
+    "بيحمي البيانات من التعديل"
+   ],
+   "a": 0,
+   "v": 82
+  }
+ ],
+ "collection-of-modules": [
+  {
+   "q": "إيه فايدة zip في الكود ده؟",
+   "code": "names = [\"A\", \"B\", \"C\"]\nages = [10, 20, 30]\nfor n, a in zip(names, ages):\n    print(n, a)",
+   "opts": [
+    "بتلف على القايمتين مع بعض عنصر بعنصر",
+    "بترتّب القايمتين",
+    "بتدمجهم في قايمة واحدة طويلة",
+    "بتحوّلهم لـ Set"
+   ],
+   "a": 0,
+   "v": 86
+  },
+  {
+   "q": "إزاي تطبع الـ Docstring الخاصة بدالة؟",
+   "opts": [
+    "print(func.__doc__)",
+    "print(doc(func))",
+    "print(func.docstring)",
+    "print(#func)"
+   ],
+   "a": 0,
+   "v": 88
+  },
+  {
+   "q": "إيه الفرق الأساسي بين الـ Docstring والتعليق العادي؟",
+   "opts": [
+    "الـ Docstring بتوثّق الدالة وتتقري برمجيًا بـ __doc__، أما التعليق فللقارئ بس",
+    "مفيش فرق بينهم",
+    "التعليق بيتطبع، والـ Docstring لأ",
+    "الـ Docstring أسرع في التنفيذ"
+   ],
+   "a": 0,
+   "v": 88
+  },
+  {
+   "q": "أداة Pylint بتعمل إيه؟",
+   "opts": [
+    "بتقيّم جودة الكود وتديك درجة وملاحظات",
+    "بتثبّت مكتبات",
+    "بتشغّل الكود أسرع",
+    "بتحوّل الكود لملف EXE"
+   ],
+   "a": 0,
+   "v": 89
+  },
+  {
+   "q": "مكتبة Pillow بتتستخدم في إيه؟",
+   "opts": [
+    "التعامل مع الصور وتعديلها",
+    "الذكاء الاصطناعي",
+    "قواعد البيانات",
+    "بناء المواقع"
+   ],
+   "a": 0,
+   "v": 87
+  }
+ ],
+ "error-handling-debugging": [
+  {
+   "q": "إيه اللي هيتطبع من الكود ده؟",
+   "code": "try:\n    num = int(\"abc\")\nexcept ValueError:\n    print(\"Not a number\")",
+   "opts": [
+    "Not a number",
+    "البرنامج بيوقف بـ Error",
+    "مش هيتطبع حاجة",
+    "abc"
+   ],
+   "a": 0,
+   "v": 91
+  },
+  {
+   "q": "جملة finally بتتنفّذ امتى؟",
+   "opts": [
+    "دايمًا، سواء حصل خطأ أو لأ",
+    "لو حصل خطأ بس",
+    "لو مفيش خطأ بس",
+    "قبل الـ try"
+   ],
+   "a": 0,
+   "v": 91
+  },
+  {
+   "q": "جملة else مع try بتتنفّذ امتى؟",
+   "opts": [
+    "لو مفيش خطأ حصل في الـ try",
+    "لو حصل خطأ",
+    "دايمًا",
+    "لو الـ except فشلت"
+   ],
+   "a": 0,
+   "v": 91
+  },
+  {
+   "q": "السطر raise في الكود ده بيعمل إيه؟",
+   "code": "def div(a, b):\n    if b == 0:\n        raise ValueError(\"No zero\")\n    return a / b",
+   "opts": [
+    "بيرمي خطأ متعمّد برسالة منك",
+    "بيطبع تحذير بس",
+    "بيوقف البرنامج من غير رسالة",
+    "بيرجع قيمة فارغة"
+   ],
+   "a": 0,
+   "v": 90
+  },
+  {
+   "q": "الـ Type Hinting زي def calculate(num1: int, num2: int) -> int فايدته إيه؟",
+   "opts": [
+    "توضيح أنواع الباراميترات والقيمة الراجعة للقارئ والأدوات، من غير ما يمنع التنفيذ",
+    "بيمنع تنفيذ أي نوع غلط",
+    "بيسرّع الدالة",
+    "بيحوّل الأنواع تلقائي"
+   ],
+   "a": 0,
+   "v": 94
+  }
+ ],
+ "regular-expression": [
+  {
+   "q": "في الـ Regex، الرمز \\d بيطابق إيه؟",
+   "opts": [
+    "أي رقم من 0 لـ 9",
+    "أي حرف",
+    "أي مسافة",
+    "حرف d نفسه"
+   ],
+   "a": 0,
+   "v": 97
+  },
+  {
+   "q": "إيه الفرق بين * و + في الـ Regex؟",
+   "opts": [
+    "* يعني صفر مرة أو أكتر، و + يعني مرة واحدة أو أكتر",
+    "+ يعني صفر أو أكتر، و * يعني مرة أو أكتر",
+    "* يعني مرة واحدة بالظبط، و + يعني مرتين",
+    "مفيش فرق بينهم"
+   ],
+   "a": 0,
+   "v": 96
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "import re\ntxt = \"I have 2 cats and 3 dogs\"\nprint(re.findall(r\"\\d\", txt))",
+   "opts": [
+    "['2', '3']",
+    "['23']",
+    "[2, 3]",
+    "['2 cats', '3 dogs']"
+   ],
+   "a": 0,
+   "v": 100
+  },
+  {
+   "q": "عايز تطابق نقطة حقيقية \".\" في النص مش \"أي حرف\". تكتبها إزاي في النمط؟",
+   "opts": [
+    "\\.",
+    ".",
+    "[dot]",
+    "esc(.)"
+   ],
+   "a": 0,
+   "v": 99
+  },
+  {
+   "q": "الدالة re.sub بتعمل إيه؟",
+   "opts": [
+    "بتستبدل الأجزاء المطابقة للنمط بنص تاني",
+    "بتقسّم النص لقايمة",
+    "بترجع أول Match بس",
+    "بتحسب عدد الـ Matches"
+   ],
+   "a": 0,
+   "v": 101
+  },
+  {
+   "q": "الرمز ^ في بداية النمط بيعني إيه؟",
+   "opts": [
+    "النمط لازم يكون في بداية النص",
+    "نفي الحروف",
+    "نهاية النص",
+    "تكرار العنصر"
+   ],
+   "a": 0,
+   "v": 98
+  }
+ ],
+ "object-oriented-programming": [
+  {
+   "q": "إيه اللي هيتطبع من الكود ده؟",
+   "code": "class Member:\n    def __init__(self, name):\n        self.name = name\n\nm = Member(\"Amr\")\nprint(m.name)",
+   "opts": [
+    "Amr",
+    "name",
+    "Member",
+    "Error"
+   ],
+   "a": 0,
+   "v": 104
+  },
+  {
+   "q": "الدالة __init__ بتتنادى تلقائي امتى؟",
+   "opts": [
+    "أول ما تعمل كائن جديد من الكلاس",
+    "لما تستدعيها باسمها بس",
+    "في آخر البرنامج",
+    "لما الكلاس يتمسح"
+   ],
+   "a": 0,
+   "v": 104
+  },
+  {
+   "q": "self جوه دوال الكلاس بتشاور على إيه؟",
+   "opts": [
+    "الكائن الحالي اللي بيستخدم الدالة",
+    "الكلاس الأب",
+    "أي متغير عام",
+    "الدالة نفسها"
+   ],
+   "a": 0,
+   "v": 104
+  },
+  {
+   "q": "الوراثة Inheritance معناها إيه؟",
+   "opts": [
+    "كلاس جديد ياخد خصائص ودوال كلاس موجود ويزوّد عليها",
+    "نسخ الكلاس في ملف تاني",
+    "دمج كائنين في واحد",
+    "إخفاء دوال الكلاس"
+   ],
+   "a": 0,
+   "v": 110
+  },
+  {
+   "q": "إيه الفرق بين Instance Attribute و Class Attribute؟",
+   "opts": [
+    "الـ Instance خاص بكل كائن لوحده، والـ Class مشترك بين كل الكائنات",
+    "مفيش فرق بينهم",
+    "الـ Class Attribute متتغيّرش أبدًا",
+    "الـ Instance مشترك والـ Class خاص"
+   ],
+   "a": 0,
+   "v": 107
+  },
+  {
+   "q": "@property بتعمل إيه؟",
+   "opts": [
+    "بتخلّي الدالة تتقري كأنها خاصية من غير أقواس",
+    "بتحمي الكلاس من الوراثة",
+    "بتخلّي الدالة static",
+    "بتسرّع الدالة"
+   ],
+   "a": 0,
+   "v": 115
+  },
+  {
+   "q": "الـ Encapsulation (التغليف) هدفها إيه؟",
+   "opts": [
+    "حماية البيانات الداخلية والتحكم في الوصول ليها",
+    "زيادة سرعة الكود",
+    "تقليل عدد الأسطر",
+    "دمج الكلاسات"
+   ],
+   "a": 0,
+   "v": 113
+  }
+ ],
+ "sqlite-database": [
+  {
+   "q": "الترتيب الصحيح للتعامل مع SQLite في بايثون؟",
+   "opts": [
+    "connect ثم cursor ثم execute، و commit بعد أي تغيير",
+    "execute ثم connect",
+    "commit ثم connect ثم execute",
+    "cursor ثم execute بس"
+   ],
+   "a": 0,
+   "v": 118
+  },
+  {
+   "q": "نفّذت INSERT وبعدها نسيت commit(). إيه اللي هيحصل؟",
+   "opts": [
+    "التغيير مش هيتحفّظ في قاعدة البيانات",
+    "البيانات هتتحفّظ عادي",
+    "هيطلع Error",
+    "الجدول هيتمسح"
+   ],
+   "a": 0,
+   "v": 119
+  },
+  {
+   "q": "إيه الفرق بين fetchone() و fetchall()؟",
+   "opts": [
+    {
+     "rows": [
+      [
+       "fetchone",
+       "بترجع صف واحد"
+      ],
+      [
+       "fetchall",
+       "بترجع كل الصفوف"
+      ]
+     ]
+    },
+    "fetchall بترجع صف واحد بس",
+    "مفيش فرق بينهم",
+    "fetchone للأرقام بس"
+   ],
+   "a": 0,
+   "v": 120
+  },
+  {
+   "q": "أي أمر SQL بيعدّل بيانات موجودة فعلًا في جدول؟",
+   "opts": [
+    "UPDATE",
+    "INSERT",
+    "SELECT",
+    "CREATE"
+   ],
+   "a": 0,
+   "v": 122
+  },
+  {
+   "q": "ليه بنستخدم الـ Placeholders زي ؟ في أوامر SQL بدل دمج النصوص مباشرة؟",
+   "opts": [
+    "حماية من SQL Injection وكود أنضف وأأمن",
+    "عشان الأمر يتنفّذ أسرع",
+    "عشان نستغنى عن commit",
+    "لأن دمج النصوص ممنوع في بايثون"
+   ],
+   "a": 0,
+   "v": 127
+  }
+ ],
+ "advanced-concepts": [
+  {
+   "q": "if __name__ == __main__: بتتحقق من إيه؟",
+   "opts": [
+    "إن الملف بيتشغّل مباشرة مش مستورد كموديول",
+    "إن الملف اتسمّى صح",
+    "إن البرنامج خلص",
+    "إن بايثون آخر إصدار"
+   ],
+   "a": 0,
+   "v": 128
+  },
+  {
+   "q": "موديول timeit بيتستخدم في إيه؟",
+   "opts": [
+    "قياس وقت تنفيذ الكود بدقة",
+    "حساب التاريخ والوقت",
+    "تأخير تنفيذ الكود",
+    "جدولة المهام"
+   ],
+   "a": 0,
+   "v": 129
+  },
+  {
+   "q": "ليه الـ Logging أحسن من print في تتبّع اللي بيحصل في البرنامج؟",
+   "opts": [
+    "بيسجّل الرسائل بمستويات زي info و warning و error، وممكن تتحفظ في ملف",
+    "بيطبع أسرع",
+    "بيلوّن النصوص",
+    "بيمنع الأخطاء"
+   ],
+   "a": 0,
+   "v": 130
+  },
+  {
+   "q": "مكتبة unittest بتتستخدم في إيه؟",
+   "opts": [
+    "كتابة اختبارات تلقائية تتأكد إن الكود شغّال صح",
+    "تشغيل البرنامج على أكتر من جهاز",
+    "اختبار سرعة النت",
+    "فحص الفيروسات"
+   ],
+   "a": 0,
+   "v": 131
+  }
+ ],
+ "flask": [
+  {
+   "q": "الدالة home في الكود ده هتتنادى امتى؟",
+   "code": "from flask import Flask\napp = Flask(__name__)\n\n@app.route(\"/\")\ndef home():\n    return \"Hello\"",
+   "opts": [
+    "لما حد يفتح الصفحة الرئيسية / في المتصفح",
+    "أول ما السيرفر يتقفل",
+    "كل ثانية تلقائي",
+    "لما نستدعيها بإيدنا بس"
+   ],
+   "a": 0,
+   "v": 133
+  },
+  {
+   "q": "ملفات HTML في Flask لازم تتحط افتراضيًا في فولدر اسمه إيه؟",
+   "opts": [
+    "templates",
+    "html",
+    "pages",
+    "static"
+   ],
+   "a": 0,
+   "v": 134
+  },
+  {
+   "q": "فولدر static في Flask بيتحط فيه إيه؟",
+   "opts": [
+    "ملفات CSS و JavaScript والصور",
+    "قواعد البيانات",
+    "ملفات بايثون",
+    "الإعدادات السرية"
+   ],
+   "a": 0,
+   "v": 137
+  },
+  {
+   "q": "في Jinja جوه التمبلت، عايز تطبع قيمة متغير اسمه name. تكتب إيه؟",
+   "opts": [
+    "{{ name }}",
+    "{% name %}",
+    "$( name )",
+    "<name>"
+   ],
+   "a": 0,
+   "v": 136
+  },
+  {
+   "q": "وراثة التمبلت بـ {% extends \"base.html\" %} فايدتها إيه؟",
+   "opts": [
+    "إعادة استخدام هيكل الصفحة في صفحات كتير من غير تكرار",
+    "تسريع السيرفر",
+    "حماية الصفحات بكلمة سر",
+    "تحويل HTML لـ PDF"
+   ],
+   "a": 0,
+   "v": 135
+  }
+ ],
+ "web-scraping": [
+  {
+   "q": "Selenium بتتستخدم في إيه؟",
+   "opts": [
+    "التحكم في متصفح حقيقي وسحب بيانات من صفحات الويب",
+    "بناء قواعد بيانات",
+    "تصميم الواجهات",
+    "تشفير الملفات"
+   ],
+   "a": 0,
+   "v": 141
+  },
+  {
+   "q": "ليه نستخدم Selenium مع صفحة بدل requests أحيانًا؟",
+   "opts": [
+    "لأنها بتشغّل JavaScript زي متصفح حقيقي، فبتتعامل مع الصفحات الديناميكية",
+    "لأنها أخف على الجهاز",
+    "لأنها مش محتاجة نت",
+    "لأن requests ممنوعة"
+   ],
+   "a": 0,
+   "v": 141
+  },
+  {
+   "q": "عشان Selenium تتحكم في كروم، محتاجة إيه يكون موجود على الجهاز؟",
+   "opts": [
+    "WebDriver مناسب للمتصفح زي ChromeDriver",
+    "سيرفر Apache",
+    "حساب Google مدفوع",
+    "برنامج VS Code"
+   ],
+   "a": 0,
+   "v": 141
+  },
+  {
+   "q": "الدالة driver.get(\"https://example.com\") بتعمل إيه؟",
+   "opts": [
+    "بتفتح الصفحة في المتصفح اللي Selenium بتحكم فيه",
+    "بتحمّل الصفحة كملف",
+    "بتقفل المتصفح",
+    "بترجع كود الصفحة كنص"
+   ],
+   "a": 0,
+   "v": 141
+  }
+ ],
+ "numpy": [
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "import numpy as np\na = np.array([1, 2, 3])\nprint(a * 2)",
+   "opts": [
+    "[2 4 6]",
+    "[1 2 3 1 2 3]",
+    "[1 2 3]",
+    "Error"
+   ],
+   "a": 0,
+   "v": 148
+  },
+  {
+   "q": "إيه الفرق بين [1,2,3] * 2 في List عادية و np.array([1,2,3]) * 2؟",
+   "opts": [
+    {
+     "rows": [
+      [
+       "List",
+       "بتتكرر مرتين"
+      ],
+      [
+       "NumPy",
+       "بتضرب كل عنصر في 2"
+      ]
+     ]
+    },
+    "الاتنين بيضربوا العناصر",
+    "الاتنين بيكرّروا",
+    "NumPy بتطلع Error"
+   ],
+   "a": 0,
+   "v": 148
+  },
+  {
+   "q": "ليه NumPy أسرع من القوائم العادية مع البيانات الكبيرة؟",
+   "opts": [
+    "لأن المصفوفات متخزّنة في ذاكرة متصلة ونوع بياناتها موحّد",
+    "لأنها بترتّب البيانات تلقائي",
+    "لأنها مش بتستخدم الذاكرة",
+    "لأنها لغة تانية غير بايثون"
+   ],
+   "a": 0,
+   "v": 145
+  },
+  {
+   "q": "إيه ناتج الكود ده؟",
+   "code": "import numpy as np\na = np.array([10, 20, 30, 40])\nprint(a[1:3])",
+   "opts": [
+    "[20 30]",
+    "[10 20]",
+    "[20 30 40]",
+    "[30 40]"
+   ],
+   "a": 0,
+   "v": 146
+  },
+  {
+   "q": "reshape(2, 3) في الكود ده بتعمل إيه؟",
+   "code": "import numpy as np\na = np.array([1, 2, 3, 4, 5, 6])\nprint(a.reshape(2, 3))",
+   "opts": [
+    "بتحوّلها لمصفوفة صفّين وتلات أعمدة بنفس البيانات",
+    "بتمسح نص البيانات",
+    "بترتّبها تنازلي",
+    "بتحوّلها لـ List عادية"
+   ],
+   "a": 0,
+   "v": 149
+  }
+ ],
+ "virtual-environment": [
+  {
+   "q": "إيه فايدة البيئة الافتراضية venv؟",
+   "opts": [
+    "عزل مكتبات كل مشروع وإصداراتها عن باقي المشاريع",
+    "تسريع بايثون",
+    "تشغيل الكود من غير مترجم",
+    "ضغط الملفات"
+   ],
+   "a": 0,
+   "v": 150
+  },
+  {
+   "q": "أمر إنشاء بيئة افتراضية جديدة اسمها myenv؟",
+   "opts": [
+    "python -m venv myenv",
+    "pip install venv myenv",
+    "python new venv myenv",
+    "venv create myenv"
+   ],
+   "a": 0,
+   "v": 151
+  },
+  {
+   "q": "بعد إنشاء الـ venv في ويندوز، بتفعّلها إزاي؟",
+   "opts": [
+    "myenv\\Scripts\\activate",
+    "myenv\\bin\\activate",
+    "activate myenv",
+    "python myenv --on"
+   ],
+   "a": 0,
+   "v": 151
+  },
+  {
+   "q": "الأمر pip freeze بيرجع إيه؟",
+   "opts": [
+    "قايمة بالمكتبات المثبّتة وإصداراتها",
+    "آخر أخطاء حصلت",
+    "مسار بايثون",
+    "حجم الذاكرة المستخدمة"
+   ],
+   "a": 0,
+   "v": 151
+  }
+ ]
+};
+
+
+/* ---------- Cumulative review quizzes: every new day opens after a timed A/B/C/D quiz on all the days before it.
+   The quiz grows with progress (more previous days = more questions, capped). Submitting unlocks the day
+   regardless of score, then shows the numeric grade with per-question correction. ---------- */
+const QUIZ_SECONDS_PER_Q = 45;
+const QUIZ_MAX_QUESTIONS = 15;
+let quiz = null; // {dayKey, day, total, left, tid, graded, score, qs:[{q, code, opts:[{t, ok}], sel}]}
+function shuffleArr(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function quizDone(dayKey) { return !!(state.quiz && state.quiz[dayKey]); }
+function dayGated(d) { return !!(d && d.items && d.items.length && d.day > 1 && !quizDone(d.key)); }
+function quizPoolForDay(d) {
+    // Eligibility is per video, not per section: a question only enters the pool when the plan day
+    // holding its source video (qq.v) is fully behind us. A section spanning several days therefore
+    // releases its questions gradually and never leaks future-video material into an earlier quiz.
+    const plan = buildPlan(state.planDays);
+    const groups = [];
+    for (let i = Math.min(d.day, plan.length) - 1; i >= 1; i--) {
+        const pd = plan[i - 1];
+        const g = [];
+        pd.items.forEach(it => {
+            const s = SECTION_BY_N[it.course][it.n];
+            (QUIZ_BANK[s.slug] || []).forEach(qq => { if (qq.v === it.n) g.push(qq); });
+        });
+        if (g.length) groups.push(shuffleArr(g));
+    }
+    // interleave day groups, most recent day first: yesterday is always represented,
+    // older days rotate in as the question budget allows (fresh shuffle every attempt)
+    const pool = [];
+    let added = true;
+    while (added) { added = false; groups.forEach(gr => { if (gr.length) { pool.push(gr.pop()); added = true; } }); }
+    pool.dayGroups = groups.length;
+    return pool;
+}
+// Cumulative means every prior day that has lessons is represented: one guaranteed question per
+// finished day (pool round 1 covers all day groups), with a 3-question floor for the earliest days.
+// Timer stays proportional (QUIZ_SECONDS_PER_Q per question), so a day-30 quiz is 29 questions / ~22 min.
+function quizSize(d, pool) { return Math.min(pool.length, Math.max(3, pool.dayGroups || 0)); }
+// Isolate Latin/code tokens LTR inside Arabic strings so bidi reordering can never flip meaning.
+function ltrSafe(s) {
+    return s.replace(/[^\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\u0660-\u0669\u06F0-\u06F9\u060C\u061B\u061F\u0640]+/g,
+        function (m) { return /[A-Za-z0-9\\]/.test(m) ? '\u2066' + m + '\u2069' : m; });
+}
+function fmtSecs(s) { const m = Math.floor(s / 60), x = s % 60; return m + ':' + String(x).padStart(2, '0'); }
+function openQuiz(d) {
+    if (quiz && quiz.tid) clearInterval(quiz.tid);
+    closePlayer();
+    const pool = quizPoolForDay(d);
+    if (!pool.length) { state.quiz[d.key] = { s: 0, t: 0 }; save(); openDays[d.key] = true; renderPlan(); return; }
+    const size = quizSize(d, pool);
+    const qs = pool.slice(0, size).map(qq => ({ q: qq.q, code: qq.code || '', opts: shuffleArr(qq.opts.map((t, i) => (t && t.rows ? { rows: t.rows, ok: i === qq.a } : { t: t, ok: i === qq.a }))), sel: -1 }));
+    quiz = { dayKey: d.key, day: d.day, qs: qs, left: size * QUIZ_SECONDS_PER_Q, total: size * QUIZ_SECONDS_PER_Q, tid: null, graded: false, score: 0 };
+    renderQuiz();
+    quiz.tid = setInterval(quizTick, 1000);
+}
+function quizTick() {
+    if (!quiz) return;
+    quiz.left--;
+    const tEl = document.getElementById('quiz-timer');
+    if (tEl) { tEl.textContent = '⏱ ' + fmtSecs(Math.max(0, quiz.left)); tEl.classList.toggle('is-low', quiz.left <= 30); }
+    if (quiz.left <= 0) { toast('خلص الوقت! اتصحّح الاختبار تلقائي ⏰'); gradeQuiz(); }
+}
+function quizSel(i, j) {
+    if (!quiz || quiz.graded) return;
+    quiz.qs[i].sel = j;
+    const qEl = document.querySelector('.ez-qq[data-i="' + i + '"]');
+    if (qEl) qEl.querySelectorAll('.ez-qo').forEach((b, k) => b.classList.toggle('is-sel', k === j));
+    const sb = document.getElementById('quiz-submit');
+    if (sb) sb.disabled = quiz.qs.some(x => x.sel < 0);
+}
+function gradeQuiz() {
+    if (!quiz || quiz.graded) return;
+    if (quiz.tid) { clearInterval(quiz.tid); quiz.tid = null; }
+    quiz.graded = true;
+    quiz.score = quiz.qs.reduce((a, x) => a + (x.sel >= 0 && x.opts[x.sel].ok ? 1 : 0), 0);
+    renderQuiz();
+}
+function quizUnlock() {
+    if (!quiz || !quiz.graded) return;
+    const dk = quiz.dayKey, dn = quiz.day;
+    state.quiz[dk] = { s: quiz.score, t: quiz.qs.length };
+    save();
+    quiz = null;
+    document.getElementById('quiz-zone').innerHTML = '';
+    document.body.classList.remove('ez-noscroll');
+    openDays[dk] = true;
+    renderPlan();
+    const el = document.getElementById('day-' + dk);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    toast('اتفتح يوم ' + dn + ' 🎉 بالتوفيق!');
+}
+function retryQuiz() {
+    if (!quiz) return;
+    const d = buildPlan(state.planDays).find(x => x.key === quiz.dayKey);
+    if (d) openQuiz(d);
+}
+function closeQuiz() {
+    if (quiz && quiz.tid) clearInterval(quiz.tid);
+    quiz = null;
+    document.getElementById('quiz-zone').innerHTML = '';
+    document.body.classList.remove('ez-noscroll');
+}
+function renderQuiz() {
+    const z = document.getElementById('quiz-zone');
+    if (!quiz) { z.innerHTML = ''; return; }
+    document.body.classList.add('ez-noscroll');
+    const letters = ['A', 'B', 'C', 'D'];
+    let h = '<div class="ez-overlay ez-qoverlay" role="dialog" aria-modal="true"><div class="ez-player ez-quiz">' +
+        '<div class="ez-player-head"><div class="ez-player-title"><span class="ez-vnum">🧪</span>' +
+        '<span>اختبار مراجعة — قبل يوم ' + num(quiz.day) + '</span></div>' +
+        '<div class="ez-player-nav"><span id="quiz-timer" class="ez-qtimer' + (quiz.graded ? ' is-off' : (quiz.left <= 30 ? ' is-low' : '')) + '">' + (quiz.graded ? 'انتهى' : '⏱ ' + fmtSecs(quiz.left)) + '</span>' +
+        '<button type="button" class="ez-iconbtn" onclick="closeQuiz()" aria-label="قفل">✕</button></div></div>';
+    if (quiz.graded) {
+        const pct = Math.round(quiz.score / quiz.qs.length * 100);
+        h += '<div class="ez-qresult"><div class="ez-qscore">' + num(quiz.score + ' / ' + quiz.qs.length) + '</div>' +
+            '<div class="ez-qscore-sub">نتيجتك • ' + num(pct + '%') + ' — ' + (pct >= 80 ? 'ممتاز! 🔥' : pct >= 50 ? 'كويس، بس راجع الغلط تحت 👇' : 'راجع الإجابات الصح تحت وركّز في الدروس تاني 💪') + '</div></div>';
+    } else {
+        h += '<div class="ez-qintro">الأسئلة على اللي فات من يوم 1 ليوم ' + num(quiz.day - 1) + ' — ' + num(quiz.qs.length) + ' سؤال اختيارات A/B/C/D والوقت على قد عددهم (' + fmtSecs(quiz.total) + '). جاوب على الكل وسلّم، واليوم يتفتح بعد التسليم مهما كانت درجتك.</div>';
+    }
+    h += '<div class="ez-qs">';
+    quiz.qs.forEach((qq, i) => {
+        h += '<div class="ez-qq" data-i="' + i + '"><div class="ez-qq-t"><span class="ez-qq-n">' + num(i + 1) + '</span><span>' + esc(ltrSafe(qq.q)) + '</span></div>' +
+            (qq.code ? '<pre class="ez-qcode" dir="ltr"><code>' + esc(qq.code) + '</code></pre>' : '') +
+            '<div class="ez-qq-opts">';
+        qq.opts.forEach((o, j) => {
+            let cls = 'ez-qo';
+            if (quiz.graded) { if (o.ok) cls += ' is-right'; else if (qq.sel === j) cls += ' is-wrong'; }
+            else if (qq.sel === j) cls += ' is-sel';
+            h += '<button type="button" class="' + cls + '" onclick="quizSel(' + i + ',' + j + ')"' + (quiz.graded ? ' disabled' : '') + '><span class="ez-qo-l" dir="ltr">' + letters[j] + '</span><span class="ez-qo-t" dir="auto">' + (o.rows ? o.rows.map(r => '<span class="ez-qo-row"><span class="ez-qo-code" dir="ltr">' + esc(r[0]) + '</span>' + (r[1] ? '<span class="ez-qo-ar" dir="rtl">' + esc(r[1]) + '</span>' : '') + '</span>').join('') : esc(ltrSafe(o.t))) + '</span>' +
+                (quiz.graded ? '<span class="ez-qo-m">' + (o.ok ? '✓' : (qq.sel === j ? '✗' : '')) + '</span>' : '') + '</button>';
+        });
+        h += '</div>' + (quiz.graded && qq.sel < 0 ? '<div class="ez-qq-note">⏰ مفيش إجابة — الصح متعلّمة بالأخضر</div>' : '') + '</div>';
+    });
+    h += '</div><div class="ez-player-actions ez-qfoot">';
+    if (!quiz.graded) h += '<button type="button" id="quiz-submit" class="ez-btn ez-btn-primary" onclick="gradeQuiz()" disabled>سلّم الاختبار ✓</button><span class="ez-player-note">لازم تجاوب على كل الأسئلة قبل التسليم</span>';
+    else h += '<button type="button" class="ez-btn ez-btn-primary" onclick="quizUnlock()">افتح يوم ' + num(quiz.day) + ' 🚀</button>' +
+        '<button type="button" class="ez-btn ez-btn-ghost" onclick="retryQuiz()">أعد الاختبار 🔄</button>' +
+        '<span class="ez-player-note">اليوم بيفتح بمجرد التسليم مهما كانت الدرجة — راجع غلطك كويس 👆</span>';
+    h += '</div></div></div>';
+    z.innerHTML = h;
 }
 
 /* Confetti */
