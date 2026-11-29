@@ -1195,7 +1195,8 @@ body { width: 100%; max-width: 100%; overflow-x: hidden; position: relative; tou
 .ez-qfoot .ez-btn:disabled { opacity: .45; cursor: not-allowed; }
 
 /* opaque quiz modal: solid panel over a dimmed backdrop, no background bleed-through */
-.ez-overlay.ez-qoverlay { background: rgba(3,8,16,.96); }
+.ez-overlay.ez-qoverlay { background: #050a14; backdrop-filter: none; -webkit-backdrop-filter: none; animation: none; }
+.ez-overlay .ez-player.ez-quiz { animation: none; background: #0b1626; }
 .ez-overlay .ez-player.ez-quiz { background: linear-gradient(165deg, #0a1424 0%, #0d1c30 100%); border-color: rgba(124,196,255,.25); }
 /* stacked option rows: LTR code block above its Arabic explanation, no bidi interleaving at all */
 .ez-qo-t { display: block; }
@@ -1468,6 +1469,11 @@ function normDates(m, list) {
     list.forEach(n => { if (!out[n]) out[n] = todayKey(); });
     return out;
 }
+function normSeen(m) {
+    const o = {};
+    if (m && typeof m === 'object') Object.keys(m).forEach(k => { const v = parseInt(m[k], 10); if (/^[a-z0-9-]+#\d+(\/\d+)?$/.test(k) && isFinite(v) && v > 0) o[k] = Math.min(v, 999); });
+    return o;
+}
 function loadState() {
     let raw = null;
     try { raw = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { raw = null; }
@@ -1478,6 +1484,7 @@ function loadState() {
         v: STORE_VER, py: py, cmd: cmd,
         pyDate: normDates(raw.pyDate, py), cmdDate: normDates(raw.cmdDate, cmd),
         quiz: normQuiz(raw.quiz),
+        qseen: normSeen(raw.qseen),
         planDays: [30, 45, 60].indexOf(pd) >= 0 ? pd : 30,
         earlyDays: Math.max(0, parseInt(raw.earlyDays, 10) || 0),
         startDate: normDate(raw.startDate) || (raw.today && normDate(raw.today.date)) || todayKey()
@@ -4078,6 +4085,996 @@ const QUIZ_BANK = {
 };
 
 
+/* ---------- Question variation engine: generators build fresh code/numbers/names every time; static alternates rotate by least-seen ---------- */
+const QR = {
+    int: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
+    pick: a => a[Math.floor(Math.random() * a.length)],
+    some: (a, n) => shuffleArr(a.slice()).slice(0, n),
+    chance: p => Math.random() < p
+};
+const QNAMES = ['Osama', 'Ahmed', 'Sayed', 'Ali', 'Mona', 'Sara', 'Omar', 'Hassan', 'Nour', 'Khaled', 'Laila', 'Youssef', 'Mahmoud', 'Ramy', 'Salma', 'Hany', 'Dina', 'Tarek'];
+const QSKILLS = ['HTML', 'CSS', 'JS', 'Python', 'SQL', 'Git', 'Flask', 'React', 'Linux', 'Java'];
+const QVARS = ['x', 'y', 'num', 'n', 'count', 'total', 'value', 'a', 'b'];
+function pyRepr(x) {
+    if (typeof x === 'string') return "'" + x + "'";
+    if (Array.isArray(x)) return '[' + x.map(pyRepr).join(', ') + ']';
+    if (x === true) return 'True'; if (x === false) return 'False'; if (x === null) return 'None';
+    return String(x);
+}
+function pyTuple(a) { return a.length === 1 ? '(' + pyRepr(a[0]) + ',)' : '(' + a.map(pyRepr).join(', ') + ')'; }
+function pyFloat(x) { return Number.isInteger(x) ? x.toFixed(1) : String(x); }
+function qJ(a) { return a.join(' ثم '); }
+function npRepr(a) { const w = Math.max.apply(null, a.map(x => String(x).length)); return '[' + a.map(x => String(x).padStart(w)).join(' ') + ']'; }
+function MK(q, code, ok, bad, chk) {
+    const seen = {}; seen[String(ok)] = 1; const w = [];
+    bad.forEach(b => { b = String(b); if (!seen[b]) { seen[b] = 1; w.push(b); } });
+    ['Error', 'None', '0', '1', 'True', 'False'].forEach(b => { if (w.length < 3 && !seen[b]) { seen[b] = 1; w.push(b); } });
+    return { q: q, code: code || '', opts: [String(ok)].concat(w.slice(0, 3)), chk: chk };
+}
+const Q_OUT = 'إيه اللي هيتطبع من الكود ده؟';
+function pyLines(arr) { return arr.join('\n'); }
+function out(lines, bad, code) { return MK(Q_OUT, code, lines.length === 1 ? lines[0] : qJ(lines), bad, lines.map(String)); }
+
+const QG = {};
+/* ---- Intro and variables ---- */
+QG.intro0 = () => {
+    const c = QR.pick([['5', '"5"', false], ['5', '7', true], ['"a"', '"b"', true], ['3', '3.0', false], ['"10"', '10', false], ['2.5', '4.5', true], ['True', '1', false]]);
+    const v1 = QR.pick(['x', 'a', 'n']), v2 = QR.pick(['y', 'b', 'm']);
+    const code = v1 + ' = ' + c[0] + '\n' + v2 + ' = ' + c[1] + '\nprint(type(' + v1 + ') == type(' + v2 + '))';
+    const o = c[2] ? 'True' : 'False';
+    return MK(Q_OUT, code, o, [c[2] ? 'False' : 'True', 'Error', c[0]], [o]);
+};
+QG.intro2 = () => {
+    const good = QR.pick(['my_name', 'user_age', 'first_name', 'total_price', 'city1', '_secret', 'item_count', 'name2']);
+    const bad = QR.some(['2name', 'my-name', 'my name', 'first-name', '1st_place', 'user age', 'total$', 'price-1', '9lives'], 3);
+    return MK('أي اسم متغير من دول صحيح ومقبول في بايثون؟', '', good, bad, null);
+};
+QG.intro3 = () => {
+    const a = QR.pick(QNAMES), b = QR.pick(QSKILLS), sep = QR.pick([' ', '-', '', ' & ', ': ']);
+    const code = 'a = "' + a + '"\nb = "' + b + '"\nprint(a + "' + sep + '" + b)';
+    const o = a + sep + b;
+    return MK(Q_OUT, code, o, [b + sep + a, '"' + a + '" + "' + b + '"', 'Error', a + sep + b + '!'].filter(x => x !== o), [o]);
+};
+QG.intro4 = () => {
+    const M = { '\\n': 'بينزّل اللي بعده في سطر جديد', '\\t': 'بيدي مسافة Tab', '\\\\': 'بيطبع علامة \\ واحدة', "\\'": "بيطبع علامة ' جوه النص من غير ما يقفل النص" };
+    const k = Object.keys(M), s = QR.pick(k);
+    const bad = k.filter(x => x !== s).map(x => M[x]).concat(['بيمسح اللي قبله']);
+    return MK('رمز الهروب ' + s + ' لما يتحط جوه نص بيعمل إيه؟', '', M[s], QR.some(bad, 3), null);
+};
+QG.intro5 = () => {
+    const n = QR.pick(QNAMES), age = QR.int(18, 45), city = QR.pick(['Cairo', 'Giza', 'Alex', 'Aswan']);
+    const v = QR.pick([['name', 'age'], ['user', 'years'], ['person', 'age']]);
+    const ok = v[0] + ' = "' + n + '" و ' + v[1] + ' = ' + age;
+    const bad = [v[0] + ' = ' + n + ' و ' + v[1] + ' = "' + age + '"', '"' + v[0] + '" = "' + n + '" و "' + v[1] + '" = ' + age, v[0] + ': "' + n + '" و ' + v[1] + ': ' + age];
+    return MK('عايز تخزّن اسم ' + n + ' كنص وسنه ' + age + ' كرقم. أي تعريف صحيح؟', '', ok, bad, null);
+};
+/* ---- Strings ---- */
+const QSW = ['Elzero', 'Python', 'Osama', 'Cairo', 'Coding', 'Network', 'Program', 'Student', 'Keyboard', 'Monitor', 'Library', 'Function'];
+QG.str0 = () => {
+    const w = QR.pick(QSW), i = QR.int(0, w.length - 1), neg = QR.chance(0.35) && w.length > 2;
+    const idx = neg ? i - w.length : i; const o = w[i];
+    const near = [w[(i + 1) % w.length], w[(i + w.length - 1) % w.length], w[0], w[w.length - 1]];
+    return out([o], near.concat(['Error']), 'name = "' + w + '"\nprint(name[' + idx + '])');
+};
+QG.str1 = () => {
+    const w = QR.pick(QSW), a = QR.int(0, 2), b = QR.int(a + 2, Math.min(w.length, a + 4));
+    const form = QR.pick(['ab', 'a:', ':b']);
+    let code, o;
+    if (form === 'ab') { code = 'name = "' + w + '"\nprint(name[' + a + ':' + b + '])'; o = w.slice(a, b); }
+    else if (form === 'a:') { code = 'name = "' + w + '"\nprint(name[' + a + ':])'; o = w.slice(a); }
+    else { code = 'name = "' + w + '"\nprint(name[:' + b + '])'; o = w.slice(0, b); }
+    return out([o], [w.slice(a, b + 1), w.slice(Math.max(0, a - 1), b), w.slice(a + 1, b), w.slice(b)], code);
+};
+QG.str2 = () => {
+    const w = QR.pick(['Hello', 'Python', 'Elzero', 'Coding']), l = QR.int(2, 4), r = QR.int(5, 7), L = ' '.repeat(l), Rr = ' '.repeat(r);
+    const m = QR.pick(['strip', 'lstrip', 'rstrip']);
+    const res = { strip: w.length, lstrip: w.length + r, rstrip: w.length + l }[m];
+    const bads = [w.length, w.length + l, w.length + r, w.length + l + r, w.length + 1].filter(x => x !== res);
+    return out([String(res)], bads.map(String), 'msg = "' + L + w + Rr + '"\nprint(len(msg.' + m + '()))');
+};
+QG.str3 = () => {
+    if (QR.chance(0.5)) {
+        const ws = QR.some(['I', 'Love', 'Python', 'And', 'Flask', 'Code', 'Every', 'Day'], QR.int(3, 4)); const s = ws.join(' ');
+        return MK(Q_OUT, 'print("' + s + '".split())', pyRepr(ws), [pyTuple(ws), s, ws.slice().reverse().join(' '), pyRepr([s])], [pyRepr(ws)]);
+    }
+    const ws = QR.some(QSKILLS, 3), sep = QR.pick(['-', ',', '/']); const s = ws.join(sep);
+    return MK(Q_OUT, 'print("' + s + '".split("' + sep + '"))', pyRepr(ws), [pyRepr([s]), pyTuple(ws), ws.join(' '), s], [pyRepr(ws)]);
+};
+QG.str4 = () => {
+    const nv = QR.pick([['name', 'age'], ['user', 'years'], ['student', 'grade']]);
+    const msg = QR.pick([['My name is ', ' and I am ', ''], ['Hello ', ', you are ', ' years old'], ['User: ', ' | Age: ', '']]);
+    const ok = 'print(f"' + msg[0] + '{' + nv[0] + '}' + msg[1] + '{' + nv[1] + '}' + msg[2] + '")';
+    const bad = ['print("' + msg[0] + '{' + nv[0] + '}' + msg[1] + '{' + nv[1] + '}' + msg[2] + '")',
+        'print("' + msg[0] + '" + ' + nv[0] + ' + "' + msg[1] + '" + ' + nv[1] + (msg[2] ? ' + "' + msg[2] + '"' : '') + ')',
+        'print("' + msg[0] + '%' + nv[0] + msg[1] + '%' + nv[1] + msg[2] + '")'];
+    return MK('عندك المتغير ' + nv[0] + ' نصية و ' + nv[1] + ' رقمية. أي سطر بيطبع الجملة كاملة من غير Error؟', '', ok, bad, null);
+};
+QG.str5 = () => {
+    const w = QR.pick(['Python', 'Elzero', 'banana', 'Program', 'letters', 'coding']);
+    const present = QR.chance(0.5), ch = present ? w[QR.int(1, w.length - 1)] : QR.pick(['z', 'q', 'x', 'k']).replace(new RegExp('[' + w + ']'), 'w');
+    const present2 = w.indexOf(ch) >= 0, m = QR.pick(['find', 'index']);
+    const idx = w.indexOf(ch);
+    const code = 'word = "' + w + '"\nprint(word.' + m + '("' + ch + '"))';
+    if (present2) return out([String(idx)], [String(idx + 1), '-1', 'Error', String(w.lastIndexOf(ch) + (w.lastIndexOf(ch) === idx ? 1 : 0))], code);
+    if (m === 'find') return MK(Q_OUT, code, '-1', ['0', 'Error', 'None', 'False'], ['-1']);
+    return MK(Q_OUT, code, 'Error', ['-1', '0', 'None', 'False'], null);
+};
+QG.str6 = () => {
+    const base = QR.pick(['OSamA', 'eLzErO', 'PyThOn', 'cOdInG', 'i love python', 'hello world']);
+    const sc = s => s.split('').map(c => c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase()).join('');
+    const cap = s => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+    const title = s => s.replace(/[A-Za-z]+/g, t => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase());
+    const F = { swapcase: sc, capitalize: cap, title: title, upper: s => s.toUpperCase(), lower: s => s.toLowerCase() };
+    const m = QR.pick(Object.keys(F)); const o = F[m](base);
+    const bad = Object.keys(F).filter(k => k !== m).map(k => F[k](base)).concat([base]);
+    return out([o], bad, 'name = "' + base + '"\nprint(name.' + m + '())');
+};
+/* ---- Numbers ---- */
+QG.num0 = () => { const b = QR.int(2, 9), a = QR.int(b + 1, 60); return out([String(a % b)], [String(Math.floor(a / b)), pyFloat(a / b), String(b), String(a - b)], 'print(' + a + ' % ' + b + ')'); };
+QG.num1 = () => { const a = QR.int(2, 9), b = QR.int(2, 4); return out([String(Math.pow(a, b))], [String(a * b), String(a + b), String(Math.pow(b, a)), String(a * 10 + b)], 'print(' + a + ' ** ' + b + ')'); };
+QG.num2 = () => { const b = QR.int(2, 9), a = QR.int(3, 40); const r = a / b; return out([pyFloat(r)], [String(Math.floor(a / b)), String(Math.round(r)), 'Error', String(a % b)], 'print(' + a + ' / ' + b + ')'); };
+QG.num3 = () => { const b = QR.int(2, 9), a = QR.int(b + 1, 60); return out([String(Math.floor(a / b))], [pyFloat(a / b), String(Math.floor(a / b) + 1), String(a % b), 'Error'], 'print(' + a + ' // ' + b + ')'); };
+QG.num4 = () => {
+    const n = QR.int(1, 300) + QR.int(11, 99) / 100; const s = String(n);
+    const v = QR.pick(['num', 'price', 'x']);
+    return out([String(Math.trunc(n))], [String(Math.trunc(n) + 1), s, 'Error', String(Math.round(n))].filter(x => x !== String(Math.trunc(n))), v + ' = ' + s + '\nprint(int(' + v + '))');
+};
+QG.num5 = () => {
+    const val = QR.int(1, 99), d = QR.pick([2, 3, 4, 5, 7, 8, 10]);
+    const ok = 'print("%.' + d + 'f" % ' + val + ')';
+    const bad = ['print(float(' + val + ', ' + d + '))', 'print("%' + d + 'f" % ' + val + ')', 'print(int("' + val + '.' + '0'.repeat(d) + '"))'];
+    return MK('عايز تطبع الرقم ' + val + ' كـ float بـ ' + d + ' أرقام بعد العلامة، يعني ' + val + '.' + '0'.repeat(d) + '. أي سطر صح؟', '', ok, bad, null);
+};
+/* ---- Lists ---- */
+QG.list0 = () => {
+    const l = QR.some(QNAMES, QR.int(3, 5)), i = QR.pick([-1, -2, 0, 1, 2]);
+    const e = l[i < 0 ? l.length + i : i];
+    const others = l.filter(x => x !== e);
+    return out([e], others.slice(0, 2).concat(['Error', l[l.length - 1] === e ? l[0] : l[l.length - 1]]), 'friends = ' + pyRepr(l).replace(/'/g, '"') + '\nprint(friends[' + i + '])');
+};
+QG.list1 = () => {
+    const l = QR.some(QNAMES, QR.int(3, 5)), k = l.length, op = QR.pick(['append', 'remove', 'pop', 'insert', 'extend']);
+    let line, nl;
+    if (op === 'append') { line = 'friends.append("' + QR.pick(QSKILLS) + '")'; nl = k + 1; }
+    else if (op === 'remove') { line = 'friends.remove("' + l[0] + '")'; nl = k - 1; }
+    else if (op === 'pop') { line = 'friends.pop()'; nl = k - 1; }
+    else if (op === 'insert') { line = 'friends.insert(0, "' + QR.pick(QSKILLS) + '")'; nl = k + 1; }
+    else { const e = QR.some(QSKILLS, 2); line = 'friends.extend(' + pyRepr(e).replace(/'/g, '"') + ')'; nl = k + 2; }
+    return out([String(nl)], [String(k), String(nl + 1), String(nl - 1 === k ? k + 2 : nl - 1), 'Error'], 'friends = ' + pyRepr(l).replace(/'/g, '"') + '\n' + line + '\nprint(len(friends))');
+};
+QG.list2 = () => {
+    const d = QR.int(1, 6), n = [QR.int(7, 9), d, QR.int(10, 12), d, QR.int(13, 15)];
+    const l = shuffleArr(n.slice()); const r = l.slice(); r.splice(r.indexOf(d), 1);
+    return MK(Q_OUT, 'nums = ' + pyRepr(l) + '\nnums.remove(' + d + ')\nprint(nums)', pyRepr(r), [pyRepr(l.filter(x => x !== d)), pyRepr(l), pyRepr(l.slice(1)), pyRepr(l.slice().reverse().filter((x, i, a) => i !== a.indexOf(d)).reverse())], [pyRepr(r)]);
+};
+QG.list3 = () => {
+    const a = [QR.int(1, 4), QR.int(5, 9)], b = [QR.int(10, 20), QR.int(21, 30)], m = QR.pick(['append', 'extend']);
+    const ok = m === 'append' ? pyRepr(a.concat([b])) : pyRepr(a.concat(b));
+    const bad = [m === 'append' ? pyRepr(a.concat(b)) : pyRepr(a.concat([b])), pyRepr(b.concat(a)), pyRepr(a), 'Error'];
+    return MK(Q_OUT, 'a = ' + pyRepr(a) + '\nb = ' + pyRepr(b) + '\na.' + m + '(b)\nprint(a)', ok, bad, [ok]);
+};
+QG.list4 = () => {
+    const l = QR.some(QNAMES, 4), op = QR.pick(['sort', 'reverse', 'sortrev']);
+    let r = l.slice();
+    if (op === 'sort') r.sort(); else if (op === 'reverse') r.reverse(); else r.sort().reverse();
+    const line = { sort: 'friends.sort()', reverse: 'friends.reverse()', sortrev: 'friends.sort(reverse=True)' }[op];
+    const bad = [pyRepr(l), pyRepr(l.slice().sort()), pyRepr(l.slice().reverse()), pyRepr(l.slice().sort().reverse())].filter(x => x !== pyRepr(r));
+    return MK(Q_OUT, 'friends = ' + pyRepr(l).replace(/'/g, '"') + '\n' + line + '\nprint(friends)', pyRepr(r), bad, [pyRepr(r)]);
+};
+QG.list5 = () => {
+    const n = shuffleArr([1, 2, 3, 4, 5, 6, 7, 8]).slice(0, 3), i = QR.int(0, 3), v = QR.int(100, 900);
+    const r = n.slice(); r.splice(i, 0, v);
+    const w1 = n.concat([v]), w2 = n.slice(); w2.splice(Math.min(i + 1, 3), 0, v);
+    return MK(Q_OUT, 'nums = ' + pyRepr(n) + '\nnums.insert(' + i + ', ' + v + ')\nprint(nums)', pyRepr(r), [pyRepr(w1), pyRepr(w2), pyRepr([v].concat(n)), 'Error'], [pyRepr(r)]);
+};
+QG.list6 = () => {
+    const a = QR.some(QSKILLS, 2), b = QR.some(QSKILLS.filter(x => a.indexOf(x) < 0), 2), pr = QR.pick(['p', 'l']);
+    const code = 'a = ' + pyRepr(a).replace(/'/g, '"') + '\nb = ' + pyRepr(b).replace(/'/g, '"') + '\na.extend(b)\n' + (pr === 'p' ? 'print(a)' : 'print(len(a))');
+    return pr === 'p' ? MK(Q_OUT, code, pyRepr(a.concat(b)), [pyRepr(b.concat(a)), pyRepr([a, b]), pyRepr(a), 'Error'], [pyRepr(a.concat(b))]) :
+        MK(Q_OUT, code, '4', ['2', '3', '5', 'Error'], ['4']);
+};
+/* ---- Tuples ---- */
+QG.tup0 = () => {
+    const v = QR.pick([QR.pick(QNAMES), QR.int(5, 90)]), vr = typeof v === 'string' ? '"' + v + '"' : String(v);
+    const ok = 't = (' + vr + ',)';
+    return MK('عايز تعمل Tuple فيها عنصر واحد بس وهو ' + vr + '. أي سطر صح؟', '', ok, ['t = (' + vr + ')', 't = [' + vr + ']', 't = tuple(' + vr + ')'], null);
+};
+QG.tup2 = () => {
+    const t = [QR.int(1, 9), QR.int(10, 19), QR.int(20, 29)], op = QR.pick(['assign', 'idx', 'neg', 'cat', 'mul']);
+    const tv = pyTuple(t);
+    if (op === 'assign') return MK('إيه اللي هيحصل لما الكود ده يتنفّذ؟', 't = ' + tv + '\nt[0] = 100\nprint(t)', 'Error لأن الـ Tuple متتعدّلش', [pyTuple([100, t[1], t[2]]), tv, pyRepr([100, t[1], t[2]])], null);
+    if (op === 'idx') return MK(Q_OUT, 't = ' + tv + '\nprint(t[1])', String(t[1]), [String(t[0]), String(t[2]), pyTuple(t)], [String(t[1])]);
+    if (op === 'neg') return MK(Q_OUT, 't = ' + tv + '\nprint(t[-1])', String(t[2]), [String(t[0]), String(t[1]), 'Error'], [String(t[2])]);
+    if (op === 'cat') return MK(Q_OUT, 't = ' + tv + '\nprint(t + (0,))', pyTuple(t.concat([0])), [pyTuple([0].concat(t)), pyRepr(t.concat([0])), pyTuple(t)], [pyTuple(t.concat([0]))]);
+    return MK(Q_OUT, 't = ' + tv + '\nprint(t * 2)', pyTuple(t.concat(t)), [pyTuple(t.map(x => x * 2)), pyTuple(t), 'Error'], [pyTuple(t.concat(t))]);
+};
+QG.tup3 = () => {
+    const t = shuffleArr([5, 10, 15, 20, 25, 30, 35, 40, 45]).slice(0, QR.int(3, 4)), nm = ['a', 'b', 'c', 'd'].slice(0, t.length);
+    const i = QR.int(0, t.length - 2), j = QR.int(i + 1, t.length - 1);
+    const o = t[i] + t[j];
+    return out([String(o)], [String(t.reduce((a, b) => a + b, 0)), String(t[i] + t[(j + 1) % t.length] === o ? o + 1 : t[i] + t[(j + 1) % t.length]), String(t[i] * t[j] === o ? o + 5 : t[i] * t[j]), 'Error'], 't = ' + pyTuple(t) + '\n' + nm.join(', ') + ' = t\nprint(' + nm[i] + ' + ' + nm[j] + ')');
+};
+QG.tup4 = () => {
+    const n1 = QR.int(2, 5), n2 = QR.int(2, 5), a = Array.from({ length: n1 }, (_, i) => i + 1), b = Array.from({ length: n2 }, (_, i) => 'ABCDE'[i]);
+    return out([String(n1 + n2)], [String(n1), String(n2), String(n1 * n2), 'Error'], 'a = ' + pyTuple(a) + '\nb = ' + pyTuple(b) + '\nc = a + b\nprint(len(c))');
+};
+/* ---- Set and dictionary ---- */
+QG.set0 = () => {
+    const n = Array.from({ length: QR.int(6, 8) }, () => QR.int(1, 7)); const u = Array.from(new Set(n)).sort((x, y) => x - y);
+    if (QR.chance(0.5)) return MK(Q_OUT, 'nums = ' + pyRepr(n) + '\nprint(set(nums))', '{' + u.join(', ') + '}', [pyRepr(u), '{' + n.join(', ') + '}', 'Error', '{' + u.slice(0, -1).join(', ') + '}'], ['{' + u.join(', ') + '}']);
+    return out([String(u.length)], [String(n.length), String(u.length + 1), String(Math.max.apply(null, n)), 'Error'], 'nums = ' + pyRepr(n) + '\nprint(len(set(nums)))');
+};
+QG.set1 = () => {
+    const s = QR.some([1, 2, 3, 4, 5, 6, 7], 3).sort((a, b) => a - b), m = QR.pick(['remove', 'discard']), pres = QR.chance(0.4);
+    const x = pres ? s[1] : QR.pick([8, 9, 10]);
+    const code = 's = {' + s.join(', ') + '}\ns.' + m + '(' + x + ')\nprint(s)';
+    if (pres) { const r = s.filter(v => v !== x); return MK(Q_OUT, code, '{' + r.join(', ') + '}', ['{' + s.join(', ') + '}', 'Error', '{}'], ['{' + r.join(', ') + '}']); }
+    if (m === 'discard') return MK(Q_OUT, code, '{' + s.join(', ') + '}', ['Error', '{' + s.slice(1).join(', ') + '}', 'set()'], ['{' + s.join(', ') + '}']);
+    return MK(Q_OUT, code, 'Error', ['{' + s.join(', ') + '}', 'set()', 'None'], null);
+};
+QG.set2 = () => {
+    const d = QR.some(['name', 'job', 'city', 'lang', 'color'], 3), vals = { name: QR.pick(QNAMES), job: QR.pick(['Dev', 'Doctor', 'Teacher']), city: QR.pick(['Cairo', 'Giza', 'Alex']), lang: QR.pick(['Python', 'Java']), color: QR.pick(['Red', 'Blue']) };
+    const k = QR.pick(d);
+    const code = 'person = {\n' + d.map(x => '    "' + x + '": "' + vals[x] + '"').join(',\n') + '\n}\nprint(person["' + k + '"])';
+    return out([vals[k]], d.filter(x => x !== k).map(x => vals[x]).concat([k, 'Error']), code);
+};
+QG.set3 = () => {
+    const ks = QR.some(QSKILLS, 3), d = '{' + ks.map(k => '"' + k + '": ' + QR.int(50, 95)).join(', ') + '}';
+    const op = QR.pick(['add', 'upd', 'del']), n = 3;
+    let line, r;
+    if (op === 'add') { line = 'skills["' + QR.pick(['XML', 'PHP', 'Ruby']) + '"] = 70'; r = 4; }
+    else if (op === 'upd') { line = 'skills["' + ks[0] + '"] = 100'; r = 3; }
+    else { line = 'del skills["' + ks[0] + '"]'; r = 2; }
+    return out([String(r)], [String(r + 1), String(r - 1), String(n === r ? 4 : n), 'Error'].filter(x => x !== String(r)), 'skills = ' + d + '\n' + line + '\nprint(len(skills))');
+};
+QG.set4 = () => {
+    const d = { name: QR.pick(QNAMES), age: String(QR.int(18, 40)) };
+    const kinds = ['miss', 'misshard', 'missdef', 'hit'], kd = QR.pick(kinds);
+    const base = 'd = {"name": "' + d.name + '", "age": ' + d.age + '}\n';
+    if (kd === 'miss') return MK(Q_OUT, base + 'print(d.get("city"))', 'None', ['Error', '""', '0'], ['None']);
+    if (kd === 'misshard') return MK(Q_OUT, base + 'print(d["city"])', 'Error (KeyError)', ['None', '""', '0'], null);
+    if (kd === 'missdef') return MK(Q_OUT, base + 'print(d.get("city", "Cairo"))', 'Cairo', ['None', 'Error', 'city'], ['Cairo']);
+    return MK(Q_OUT, base + 'print(d.get("name"))', d.name, ['None', 'name', 'Error'], [d.name]);
+};
+QG.set5 = () => {
+    const A = QR.some([1, 2, 3, 4, 5, 6, 7], QR.int(2, 3)).sort((a, b) => a - b), extra = QR.some([1, 2, 3, 4, 5, 6, 7].filter(x => A.indexOf(x) < 0), 2);
+    const sup = QR.chance(0.5); const B = (sup ? A.concat(extra) : QR.some([1, 2, 3, 4, 5, 6, 7], 3)).sort((a, b) => a - b);
+    const m = QR.pick(['issubset', 'issuperset', 'union', 'intersection']);
+    const sa = new Set(A), sb = new Set(B); let o;
+    const fmt = s => { const a = Array.from(s).sort((x, y) => x - y); return a.length ? '{' + a.join(', ') + '}' : 'set()'; };
+    if (m === 'issubset') o = A.every(x => sb.has(x)) ? 'True' : 'False';
+    else if (m === 'issuperset') o = B.every(x => sa.has(x)) ? 'True' : 'False';
+    else if (m === 'union') o = fmt(new Set(A.concat(B)));
+    else o = fmt(new Set(A.filter(x => sb.has(x))));
+    const code = 'a = {' + A.join(', ') + '}\nb = {' + B.join(', ') + '}\nprint(a.' + m + '(b))';
+    if (m.startsWith('is')) return MK(Q_OUT, code, o, [o === 'True' ? 'False' : 'True', 'Error', fmt(sa)], [o]);
+    const alt = m === 'union' ? fmt(new Set(A.filter(x => sb.has(x)))) : fmt(new Set(A.concat(B)));
+    return MK(Q_OUT, code, o, [alt, fmt(sa), fmt(sb), 'Error'], [o]);
+};
+/* ---- Operators and conversion ---- */
+QG.op0 = () => {
+    const c = QR.pick([['""', 'False'], ['"x"', 'True'], ['0', 'False'], ['5', 'True'], ['[]', 'False'], ['[0]', 'True'], ['" "', 'True'], ['"0"', 'True'], ['0.0', 'False'], ['()', 'False']]);
+    return MK(Q_OUT, 'print(bool(' + c[0] + '))', c[1], [c[1] === 'True' ? 'False' : 'True', 'Error', 'None'], [c[1]]);
+};
+QG.op1 = () => {
+    const k = QR.pick([['int', 0], ['sum', 1], ['cat', 2], ['flt', 3], ['mul', 4]])[0];
+    if (k === 'int') { const a = QR.int(10, 99), b = QR.int(2, 20); return out([String(a + b)], [String(a) + String(b), 'Error', '"' + (a + b) + '"'], 'num = "' + a + '"\nprint(int(num) + ' + b + ')'); }
+    if (k === 'sum') { const a = QR.int(2, 9), b = QR.int(2, 9); return out([String(a) + String(b)], [String(a + b), 'Error', String(a * b)], 'print(str(' + a + ') + str(' + b + '))'); }
+    if (k === 'cat') { const a = QR.int(10, 90); return MK(Q_OUT, 'print("Age: " + ' + a + ')', 'Error', ['Age: ' + a, '"Age: ' + a + '"', a], null); }
+    if (k === 'flt') { const a = QR.int(1, 9) + 0.5, b = QR.int(1, 5); return out([pyFloat(a + b)], [String(Math.trunc(a) + b), String(a) + String(b), 'Error'], 'print(float("' + a + '") + ' + b + ')'); }
+    const a = QR.int(2, 9), b = QR.int(2, 5); return out([String(a * b)], [String(a) + String(b), String(a + b), 'Error'], 'x = "' + a + '"\nprint(int(x) * ' + b + ')');
+};
+QG.op2 = () => {
+    const x = QR.int(1, 30), y = QR.int(1, 30), a = QR.int(5, 20), b = QR.int(5, 20), op = QR.pick(['and', 'or']), neg = QR.chance(0.25);
+    const e1 = x + ' > ' + a, e2 = y + ' > ' + b; const r1 = x > a, r2 = y > b;
+    let r = op === 'and' ? (r1 && r2) : (r1 || r2); let ex = 'x > ' + a + ' ' + op + ' y > ' + b;
+    if (neg) { r = !r; ex = 'not (' + ex + ')'; }
+    const o = r ? 'True' : 'False';
+    return MK(Q_OUT, 'x = ' + x + '\ny = ' + y + '\nprint(' + ex + ')', o, [r ? 'False' : 'True', 'Error', String(y)], [o]);
+};
+QG.op3 = () => {
+    const c = QR.pick([['5', '"5"', 'False'], ['5', '5.0', 'True'], ['"a"', '"A"', 'False'], ['"Hi"', '"Hi"', 'True'], ['10', '"10"', 'False'], ['3 + 2', '5', 'True'], ['1', 'True', 'True'], ['0', 'False', 'True']]);
+    const o = c[2];
+    return MK(Q_OUT, 'print(' + c[0] + ' == ' + c[1] + ')', o, [o === 'True' ? 'False' : 'True', 'Error', c[0].replace(/"/g, '')], [o]);
+};
+QG.op4 = () => {
+    const x = QR.int(2, 9), b = QR.int(2, 5), m = QR.pick(['+=', '-=', '*=', '//=', '%=', '**=']);
+    const r = { '+=': x + b, '-=': x - b, '*=': x * b, '//=': Math.floor(x / b), '%=': x % b, '**=': Math.pow(x, b) }[m];
+    const alts = [x + b, x - b, x * b, Math.floor(x / b), x % b, x, b].filter(v => v !== r).map(String);
+    return out([String(r)], alts, 'x = ' + x + '\nx ' + m + ' ' + b + '\nprint(x)');
+};
+QG.op5 = () => {
+    const a = QR.int(1, 9) + QR.int(1, 9) / 10, b = QR.int(2, 8) + QR.int(1, 9) / 10, kind = QR.pick(['one', 'two']);
+    if (kind === 'one') return out([String(Math.trunc(a))], [String(Math.trunc(a) + 1), String(a), 'Error'], 'print(int(' + a + '))');
+    return out([String(Math.trunc(a) + Math.trunc(b))], [String(Math.round(a) + Math.round(b) === Math.trunc(a) + Math.trunc(b) ? Math.trunc(a) + Math.trunc(b) + 1 : Math.round(a) + Math.round(b)), String(Math.trunc(a) + Math.trunc(b) + 1), 'Error'], 'print(int(' + a + ') + int(' + b + '))');
+};
+/* ---- User input ---- */
+QG.inp0 = () => {
+    const n = QR.int(2, 40), k = QR.pick(['type', 'dbl', 'add']);
+    const base = 'x = input("Number: ")\n';
+    const pre = 'لو المستخدم كتب ' + n + '. ' + Q_OUT;
+    if (k === 'type') return MK(pre, base + 'print(type(x))', "<class 'str'>", ["<class 'int'>", "<class 'float'>", 'Error'], null);
+    if (k === 'dbl') return MK(pre, base + 'print(x + x)', String(n) + String(n), [String(n * 2), 'Error', String(n)], null);
+    return MK(pre, base + 'print(x + 1)', 'Error', [String(n + 1), String(n) + '1', String(n)], null);
+};
+QG.inp1 = () => {
+    const w = QR.pick(['amr', 'sara', 'osama', 'mona', 'aLi', 'nOUr']); const sp = '   ', typed = sp + w + sp;
+    const cap = s => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+    const m = QR.pick(['strip().capitalize()', 'strip().upper()', 'strip().title()', 'strip().lower()']);
+    const f = { 'strip().capitalize()': cap(w), 'strip().upper()': w.toUpperCase(), 'strip().title()': cap(w), 'strip().lower()': w.toLowerCase() }[m];
+    const c = 'name = input("Name: ")\nprint("[" + name.' + m + ' + "]")';
+    return MK('لو المستخدم كتب "' + typed + '" وفيه مسافات قبل وبعد. ' + Q_OUT, c, '[' + f + ']', ['[' + w.toUpperCase() + ']', '[' + w + ']', '[' + cap(w) + ']', '[' + w.toLowerCase() + ']', '[' + w.charAt(0).toUpperCase() + w.slice(1).toUpperCase() + ']'].filter(x => x !== '[' + f + ']'), null);
+};
+QG.inp2 = () => {
+    const v = QR.pick(['age', 'years', 'num']), p = QR.pick(['Age', 'Number', 'Years']), k = QR.int(1, 5), m = QR.pick(['+', '*']);
+    const ok = v + ' = int(input("' + p + ': ")) ' + m + ' ' + k;
+    const bad = [v + ' = input("' + p + ': ") ' + m + ' ' + k, v + ' = input(int("' + p + ': ")) ' + m + ' ' + k, v + ' = str(input("' + p + ': ")) ' + m + ' ' + k];
+    const doing = m === '+' ? 'تضيف عليه ' + k : 'تضرّبه في ' + k;
+    return MK('عايز تقرا رقم من المستخدم برسالة ' + p + ' وتخزّنه كرقم صحيح وبعدين ' + doing + '. أي سطر صح؟', '', ok, bad, null);
+};
+QG.inp3 = () => {
+    const u = QR.pick(['Amr', 'Sara', 'Osama', 'Mona']), dm = QR.pick(['GMAIL.com', 'Yahoo.com', 'Outlook.com']), k = QR.pick(['lower', 'user', 'dom']);
+    const raw = '  ' + u + '@' + dm + '  '; const c0 = 'email = "' + raw + '"\n';
+    if (k === 'lower') { const br = x => '[' + x + ']'; return out([br(raw.trim().toLowerCase())], [raw.trim(), raw.trim().toUpperCase(), u.toLowerCase() + '@' + dm, u + '@' + dm.toLowerCase()].map(br).filter(x => x !== br(raw.trim().toLowerCase())), c0 + 'print("[" + email.strip().lower() + "]")'); }
+    if (k === 'user') return out([u], [u.toLowerCase() === u ? u + '@' : u.toLowerCase(), '@' + dm, u + '@' + dm, raw.trim()].filter(x => x !== u), c0 + 'email = email.strip()\nprint(email[:email.index("@")])');
+    return out([dm], [u + '@' + dm, dm.toLowerCase() === dm ? dm + '.' : dm.toLowerCase(), '@' + dm, u].filter(x => x !== dm), c0 + 'email = email.strip()\nprint(email[email.index("@") + 1:])');
+};
+/* ---- Control flow ---- */
+QG.cf0 = () => {
+    const age = QR.int(10, 25), t = QR.int(12, 20), cmp = QR.pick(['>', '>=', '<']);
+    const r = cmp === '>' ? age > t : cmp === '>=' ? age >= t : age < t;
+    const w = QR.pick([['OK', 'No'], ['Yes', 'No'], ['Adult', 'Child'], ['Pass', 'Fail']]);
+    const o = r ? w[0] : w[1];
+    return out([o], [r ? w[1] : w[0], 'مش هيتطبع حاجة', 'Error'], 'age = ' + age + '\nif age ' + cmp + ' ' + t + ':\n    print("' + w[0] + '")\nelse:\n    print("' + w[1] + '")');
+};
+QG.cf1 = () => {
+    const x = QR.int(1, 20), a = QR.int(5, 15), b = QR.int(1, 4);
+    const o = x > a ? 'A' : x === a ? 'B' : (x > b ? 'C' : 'D');
+    return out([o], ['A', 'B', 'C', 'D', 'Error'].filter(v => v !== o).slice(0, 4), 'x = ' + x + '\nif x > ' + a + ':\n    print("A")\nelif x == ' + a + ':\n    print("B")\nelif x > ' + b + ':\n    print("C")\nelse:\n    print("D")');
+};
+QG.cf2 = () => {
+    const age = QR.int(10, 25), t = QR.int(14, 20), w = QR.pick([['Big', 'Small'], ['Adult', 'Child'], ['Pass', 'Fail']]);
+    const o = age > t ? w[0] : w[1];
+    return out([o], [age > t ? w[1] : w[0], 'Error', 'None'], 'age = ' + age + '\nprint("' + w[0] + '" if age > ' + t + ' else "' + w[1] + '")');
+};
+QG.cf3 = () => {
+    const nm = QR.pick(['Amr', 'Osama', 'Python', 'Elzero', 'Mona']), neg = QR.chance(0.3);
+    let sub = QR.chance(0.5) ? nm.slice(1, 3) : QR.pick(['xy', 'qz', 'zz', 'kk']);
+    const inn = nm.indexOf(sub) >= 0; const cond = neg ? !inn : inn;
+    const code = 'name = "' + nm + '"\nif "' + sub + '" ' + (neg ? 'not in' : 'in') + ' name:\n    print("Found")';
+    return cond ? out(['Found'], ['مش هيتطبع حاجة', 'Error', 'False'], code) : MK(Q_OUT, code, 'مش هيتطبع حاجة', ['Found', 'Error', 'False'], []);
+};
+QG.cf4 = () => {
+    const t = QR.pick(['123', '12a', '4 5', '007', 'abc', '2024', '9.5', '']);
+    const o = /^[0-9]+$/.test(t) ? 'True' : 'False';
+    return MK(Q_OUT, 'text = "' + t + '"\nprint(text.isdigit())', o, [o === 'True' ? 'False' : 'True', 'Error', t || 'None'], [o]);
+};
+/* ---- while ---- */
+QG.wh0 = () => {
+    const n = QR.int(3, 6), kind = QR.pick(['down', 'up']), v = QR.pick(['num', 'i', 'count']);
+    if (kind === 'down') { const l = []; for (let i = n; i > 0; i--) l.push(i); return out(l.map(String), [qJ(l.concat([0])), qJ(l.slice().reverse()), 'لوب مبيخلّصش'], v + ' = ' + n + '\nwhile ' + v + ' > 0:\n    print(' + v + ')\n    ' + v + ' -= 1'); }
+    const l = []; for (let i = 1; i <= n; i++) l.push(i);
+    return out(l.map(String), [qJ(l.concat([n + 1])), qJ(l.slice(0, -1)), 'لوب مبيخلّصش'], v + ' = 1\nwhile ' + v + ' <= ' + n + ':\n    print(' + v + ')\n    ' + v + ' += 1');
+};
+QG.wh1 = () => {
+    const v = QR.pick(['num', 'i', 'count']), n = QR.int(3, 6), down = QR.chance(0.5);
+    const line = down ? v + ' -= 1' : v + ' += 1';
+    const code = down ? v + ' = ' + n + '\nwhile ' + v + ' > 0:\n    print(' + v + ')\n    ' + line : v + ' = 1\nwhile ' + v + ' <= ' + n + ':\n    print(' + v + ')\n    ' + line;
+    return MK('لو نسيت السطر ' + line + ' في الكود ده، إيه اللي بيحصل؟', code, 'لوب مبيخلّصش (Infinite Loop)', ['بيطبع ' + (down ? n : 1) + ' وبيوقف لوحده', 'بيطبع أرقام عشوائية', 'بيطلع Error'], null);
+};
+QG.wh2 = () => {
+    const l = QR.some(QSKILLS, QR.int(3, 4)), fi = QR.chance(0.35);
+    const r = fi ? l.slice() : l.slice().reverse();
+    return out(r, [qJ(fi ? l.slice().reverse() : l.slice()), 'Error', 'مش هيتطبع حاجة'], 'skills = ' + pyRepr(l).replace(/'/g, '"') + '\nwhile skills:\n    print(skills.pop(' + (fi ? '0' : '') + '))');
+};
+QG.wh3 = () => {
+    const n = QR.int(5, 7), k = QR.int(2, 4), ev = QR.chance(0.3); const l = [];
+    for (let i = 1; i <= n; i++) { if (ev ? i % 2 === 0 : i === k) continue; l.push(i); }
+    const cond = ev ? 'num % 2 == 0' : 'num == ' + k;
+    const all = []; for (let i = 1; i <= n; i++) all.push(i);
+    return out(l.map(String), [qJ(all), qJ(all.slice(0, k - 1)), qJ(all.filter(x => x === k)), qJ(all.filter(x => x !== k && ev)), 'لوب مبيخلّصش'].filter(x => x !== qJ(l) && x !== ''), 'num = 0\nwhile num < ' + n + ':\n    num += 1\n    if ' + cond + ':\n        continue\n    print(num)');
+};
+QG.wh4 = () => {
+    const s = QR.pick([1, 2, 3]), k = s * QR.int(2, 4), lim = k + s * QR.int(2, 4);
+    return out([String(k)], [String(lim), String(k - s), String(k + s), '0'], 'x = 0\nwhile x < ' + lim + ':\n    x += ' + s + '\n    if x == ' + k + ':\n        break\nprint(x)');
+};
+/* ---- for ---- */
+QG.for0 = () => {
+    const n = QR.int(3, 6), a = QR.int(1, 4);
+    if (QR.chance(0.5)) { const l = []; for (let i = 0; i < n; i++) l.push(i); return out(l.map(String), [qJ(l.map(x => x + 1)), qJ(l.concat([n])), qJ(l.slice(1))], 'for n in range(' + n + '):\n    print(n)'); }
+    const l = []; for (let i = a; i < a + n; i++) l.push(i);
+    return out(l.map(String), [qJ(l.concat([a + n])), qJ(l.slice(1)), qJ(l.map(x => x - 1))], 'for n in range(' + a + ', ' + (a + n) + '):\n    print(n)');
+};
+QG.for1 = () => {
+    const a = QR.int(0, 5), s = QR.int(2, 4), b = a + s * QR.int(3, 5) + QR.int(0, s - 1);
+    const l = []; for (let i = a; i < b; i += s) l.push(i);
+    const bad = [qJ(l.concat([b])), qJ(l.map(x => x + 1)), (() => { const t = []; for (let i = a; i <= b; i++) t.push(i); return qJ(t); })()];
+    return out(l.map(String), bad, 'for n in range(' + a + ', ' + b + ', ' + s + '):\n    print(n)');
+};
+QG.for2 = () => {
+    const w = QR.pick(['Amr', 'Sara', 'Osama', 'Mona', 'Ali']), k = QR.pick(['p', 'u', 'i']);
+    if (k === 'p') return out(w.split(''), [w, qJ(w.split('').map((c, i) => i)), 'Error'], 'name = "' + w + '"\nfor ch in name:\n    print(ch)');
+    if (k === 'u') return out(w.toUpperCase().split(''), [qJ(w.split('')), w.toUpperCase(), 'Error'], 'name = "' + w + '"\nfor ch in name:\n    print(ch.upper())');
+    return out(w.split('').map((c, i) => i), [qJ(w.split('')), qJ(w.split('').map((c, i) => i + 1)), 'Error'], 'name = "' + w + '"\nfor i in range(len(name)):\n    print(i)');
+};
+QG.for3 = () => {
+    const nums = Array.from({ length: QR.int(5, 6) }, () => QR.int(1, 9)), ev = QR.chance(0.5), th = QR.int(4, 7);
+    const cond = ev ? 'n % 2 == 0' : 'n > ' + th;
+    const keep = nums.filter(n => !(ev ? n % 2 === 0 : n > th)); const t = keep.reduce((a, b) => a + b, 0);
+    const all = nums.reduce((a, b) => a + b, 0), skipped = all - t;
+    return out([String(t)], [String(all), String(skipped), String(t + 1), String(keep.length)].filter(x => x !== String(t)), 'nums = ' + pyRepr(nums) + '\ntotal = 0\nfor n in nums:\n    if ' + cond + ':\n        continue\n    total += n\nprint(total)');
+};
+QG.for4 = () => {
+    const n = QR.int(1, 9), w = QR.int(2, 4), o = String(n).padStart(w, '0');
+    return MK(Q_OUT, 'print(str(' + n + ').zfill(' + w + '))', o, [String(n) + '0'.repeat(w - 1), String(n), '0'.repeat(w) + n, String(n).padStart(w + 1, '0')].filter(x => x !== o), [o]);
+};
+QG.for5 = () => {
+    const a = QR.int(2, 3), b = QR.int(2, 3), op = QR.pick(['*', '+']); const l = [];
+    for (let i = 1; i <= a; i++) for (let j = 1; j <= b; j++) l.push(op === '*' ? i * j : i + j);
+    return out(l.map(String), [qJ(l.slice().sort((x, y) => x - y).filter((v, i, ar) => ar.indexOf(v) === i)), qJ(l.slice().reverse()), qJ(l.map(x => x + 1))].filter(x => x !== qJ(l)), 'for i in range(1, ' + (a + 1) + '):\n    for j in range(1, ' + (b + 1) + '):\n        print(i ' + op + ' j)');
+};
+/* ---- functions ---- */
+QG.fn0 = () => {
+    const f = QR.pick(['add', 'calc', 'combine', 'compute']), op = QR.pick(['+', '-', '*']), a = QR.int(3, 9), b = QR.int(2, a - 1);
+    const r = op === '+' ? a + b : op === '-' ? a - b : a * b;
+    const bad = [a + b, a - b, a * b, String(a) + String(b), 'None'].map(String).filter(x => x !== String(r));
+    return out([String(r)], bad, 'def ' + f + '(a, b):\n    return a ' + op + ' b\n\nprint(' + f + '(' + a + ', ' + b + '))');
+};
+QG.fn1 = () => {
+    const n = QR.int(2, 9), f = QR.pick(['show', 'double', 'calc']), k = QR.pick(['noret', 'ret', 'printonly']);
+    if (k === 'noret') return out(['None'], [String(n * 2), String(n), 'Error'], 'def ' + f + '(n):\n    n * 2\n\nprint(' + f + '(' + n + '))');
+    if (k === 'ret') return out([String(n * 2)], ['None', String(n), 'Error'], 'def ' + f + '(n):\n    return n * 2\n\nprint(' + f + '(' + n + '))');
+    return out([String(n), 'None'], [qJ([String(n)]), qJ(['None', String(n)]), 'Error'], 'def ' + f + '(n):\n    print(n)\n\nprint(' + f + '(' + n + '))');
+};
+QG.fn2 = () => {
+    const d = QR.pick(['Guest', 'Friend', 'User', 'Student']), a = QR.pick(QNAMES), call = QR.chance(0.5);
+    const o = 'Hello ' + (call ? a : d);
+    return out([o], ['Hello ' + (call ? d : a), 'Hello name', 'Error', 'Hello'].filter(x => x !== o), 'def greet(name="' + d + '"):\n    print("Hello " + name)\n\ngreet(' + (call ? '"' + a + '"' : '') + ')');
+};
+QG.fn3 = () => {
+    const k = QR.pick(['two3', 'three2', 'def']);
+    if (k === 'two3') { const a = QR.int(1, 5), b = QR.int(1, 5); return MK('إيه اللي بيحصل في الكود ده؟', 'def total(a, b, c):\n    return a + b + c\n\nprint(total(' + a + ', ' + b + '))', 'Error لأن عدد الـ Arguments ناقص', ['بتطبع ' + (a + b), 'بتطبع None', 'بتحط c بصفر تلقائي'], null); }
+    if (k === 'def') { const a = QR.int(1, 5), b = QR.int(1, 5), c = QR.int(1, 5); return out([String(a + b + c)], [String(a + b), 'Error', 'None'], 'def total(a, b, c=' + c + '):\n    return a + b + c\n\nprint(total(' + a + ', ' + b + '))'); }
+    const a = QR.int(1, 5), b = QR.int(1, 5), c = QR.int(1, 5); return MK('إيه اللي بيحصل في الكود ده؟', 'def total(a, b):\n    return a + b\n\nprint(total(' + a + ', ' + b + ', ' + c + '))', 'Error لأن عدد الـ Arguments زيادة', ['بتطبع ' + (a + b) + ' وبتتجاهل التالت', 'بتطبع ' + (a + b + c), 'بتطبع None'], null);
+};
+QG.fn4 = () => {
+    const k = QR.int(2, 5), n = QR.int(2, 9), pre = QR.chance(0.4);
+    if (pre) return out(['Done', String(n * k)], [String(n * k), qJ([String(n * k), 'Done']), 'Done', 'Error'], 'def f(x):\n    print("Done")\n    return x * ' + k + '\n\nprint(f(' + n + '))');
+    return out([String(n * k)], [qJ(['Done', String(n * k)]), qJ([String(n * k), 'Done']), 'Done', 'Error'], 'def f(x):\n    return x * ' + k + '\n    print("Done")\n\nprint(f(' + n + '))');
+};
+QG.fn5 = () => {
+    const f = QR.pick(['hi', 'welcome', 'show']), nm = QR.pick(['name', 'user', 'word']), val = QR.pick(QNAMES), ask = QR.chance(0.5);
+    const code = 'def ' + f + '(' + nm + '):\n    print(' + nm + ')\n\n' + f + '("' + val + '")';
+    return ask ? MK('في الكود ده، إيه هو الـ Argument؟', code, '"' + val + '"', [nm, f, 'print'], null) : MK('في الكود ده، إيه هو الـ Parameter؟', code, nm, ['"' + val + '"', f, 'print'], null);
+};
+/* ---- packing / recursion / lambda ---- */
+QG.pk0 = () => {
+    const nums = Array.from({ length: QR.int(2, 4) }, () => QR.int(1, 9)), k = QR.pick(['t', 'len', 'first']);
+    const head = 'def add(*nums):\n    print(' + { t: 'nums', len: 'len(nums)', first: 'nums[0]' }[k] + ')\n\nadd(' + nums.join(', ') + ')';
+    if (k === 't') return MK(Q_OUT, head, pyTuple(nums), [pyRepr(nums), nums.join(' '), 'Error'], [pyTuple(nums)]);
+    if (k === 'len') return out([String(nums.length)], [String(nums.reduce((a, b) => a + b, 0)), String(nums.length + 1), 'Error'], head);
+    return out([String(nums[0])], [pyTuple(nums), String(nums[nums.length - 1] === nums[0] ? nums[0] + 1 : nums[nums.length - 1]), 'Error'], head);
+};
+QG.pk1 = () => {
+    const ks = QR.some(QSKILLS, 2), vs = ks.map(() => QR.int(5, 9) * 10 + '%'), k = QR.pick(['d', 'len', 'item']);
+    const call = 'show(' + ks.map((x, i) => x + '="' + vs[i] + '"').join(', ') + ')';
+    const d = '{' + ks.map((x, i) => "'" + x + "': '" + vs[i] + "'").join(', ') + '}';
+    if (k === 'd') return MK(Q_OUT, 'def show(**skills):\n    print(skills)\n\n' + call, d, [pyTuple(ks), ks.join(' '), 'Error'], [d]);
+    if (k === 'len') return out([String(ks.length)], [String(ks.length + 1), '1', 'Error'].filter(x => x !== String(ks.length)), 'def show(**skills):\n    print(len(skills))\n\n' + call);
+    return out([vs[0]], [ks[0], vs[1], 'Error'], 'def show(**skills):\n    print(skills["' + ks[0] + '"])\n\n' + call);
+};
+QG.pk3 = () => {
+    const op = QR.pick(['*', '+', '-']), k = QR.int(2, 9), n = QR.int(2, 9), two = QR.chance(0.3);
+    if (two) { const m = QR.int(2, 9); const r = op === '*' ? n * m : op === '+' ? n + m : n - m; return out([String(r)], [String(n * m === r ? n + m : n * m), String(n), 'Error'], 'calc = lambda a, b: a ' + op + ' b\nprint(calc(' + n + ', ' + m + '))'); }
+    const r = op === '*' ? n * k : op === '+' ? n + k : n - k;
+    return out([String(r)], [String(n * n), 'x ' + op + ' ' + k, 'Error', String(k)].filter(x => x !== String(r)), 'f = lambda x: x ' + op + ' ' + k + '\nprint(f(' + n + '))');
+};
+QG.pk4 = () => {
+    const n = QR.int(3, 6), k = QR.pick(['fact', 'sum', 'pow']);
+    if (k === 'fact') { let f = 1; for (let i = 2; i <= n; i++) f *= i; return out([String(f)], [String(n * (n + 1) / 2), String(n), String(f / n), 'Error'], 'def fact(n):\n    if n == 1:\n        return 1\n    return n * fact(n - 1)\n\nprint(fact(' + n + '))'); }
+    if (k === 'sum') { const s = n * (n + 1) / 2; return out([String(s)], [String(s - n), String(n), String(s + 1), 'Error'], 'def total(n):\n    if n == 1:\n        return 1\n    return n + total(n - 1)\n\nprint(total(' + n + '))'); }
+    const b = QR.int(2, 3), e = QR.int(2, 4); return out([String(Math.pow(b, e))], [String(b * e), String(Math.pow(b, e - 1)), String(Math.pow(b, e + 1)), 'Error'], 'def power(b, e):\n    if e == 0:\n        return 1\n    return b * power(b, e - 1)\n\nprint(power(' + b + ', ' + e + '))');
+};
+/* ---- files ---- */
+QG.file0 = () => {
+    const M = { w: ['هتتمسح ويبدأ الكتابة من الأول', 'هتفضل والجديد يتضاف بعدها'], a: ['هتفضل والجديد يتضاف في الآخر', 'هتتمسح ويبدأ الكتابة من الأول'], r: ['مش هتتغيّر، والكتابة فيه بتدّي Error لأنه للقراءة بس', 'هتتمسح ويبدأ الكتابة من الأول'] };
+    const m = QR.pick(['w', 'a', 'r']);
+    const bad = Object.keys(M).filter(x => x !== m).map(x => M[x][0]).concat(['هيتعملها Backup تلقائي']);
+    return MK('فتحت ملف قديم فيه بيانات بالوضع "' + m + '" وحاولت تكتب فيه. إيه اللي هيحصل للبيانات القديمة؟', '', M[m][0], QR.some(bad, 3), null);
+};
+QG.file1 = () => {
+    const S = [['عايز تضيف سطر جديد في آخر ملف من غير ما تمسح اللي فيه', 'a'], ['عايز تكتب في ملف وتمسح كل اللي كان فيه', 'w'], ['عايز تقرا محتوى ملف بس من غير ما تعدّله', 'r']];
+    const s = QR.pick(S); return MK(s[0] + '. أي وضع تستخدم في open؟', '', '"' + s[1] + '"', ['"a"', '"w"', '"r"', '"rw"'].filter(x => x !== '"' + s[1] + '"'), null);
+};
+QG.file2 = () => {
+    const nm = QR.pick(['test.txt', 'notes.txt', 'data.txt', 'log.txt']), m = QR.pick(['w', 'a', 'r']);
+    const code = 'f = open("' + nm + '", "' + m + '")\n' + (m === 'r' ? 'print(f.read())' : 'f.write("Hello")') + '\nf.close()';
+    const q = 'لو الملف ' + nm + ' مش موجود، إيه اللي بيحصل من الكود ده؟';
+    if (m === 'r') return MK(q, code, 'Error لأن الملف مش موجود', ['بايثون بتنشئ الملف تلقائي', 'بيطبع سطر فاضي', 'بيتعمل مجلد جديد'], null);
+    return MK(q, code, 'بايثون بتنشئ الملف تلقائي', ['Error لأن الملف مش موجود', 'بيتعمل مجلد جديد', 'مش بيحصل حاجة'], null);
+};
+QG.file3 = () => {
+    const S = [['عايز تقرا الملف كله كنص واحد', 'read()'], ['عايز تقرا سطر واحد بس من الملف', 'readline()'], ['عايز تقرا الملف وتخزّن كل سطر كعنصر في List', 'readlines()']];
+    const s = QR.pick(S); return MK(s[0] + '. إيه الدالة المناسبة؟', '', s[1], ['read()', 'readline()', 'readlines()', 'split()'].filter(x => x !== s[1]), null);
+};
+/* ---- built-ins ---- */
+QG.bi0 = () => {
+    const l = Array.from({ length: QR.int(5, 6) }, () => QR.int(-50, 99)), f = QR.pick(['max', 'min', 'sum', 'len']);
+    const r = { max: Math.max.apply(null, l), min: Math.min.apply(null, l), sum: l.reduce((a, b) => a + b, 0), len: l.length }[f];
+    const bad = [Math.max.apply(null, l), Math.min.apply(null, l), l.reduce((a, b) => a + b, 0), l.length, l[0]].map(String).filter(x => x !== String(r));
+    const argl = f === 'len' || f === 'sum' ? pyRepr(l) : l.join(', ');
+    return out([String(r)], bad, 'print(' + f + '(' + argl + '))');
+};
+QG.bi1 = () => {
+    if (QR.chance(0.5)) { const x = QR.int(1, 99) + QR.pick([0.12, 0.34, 0.67, 0.78, 0.91, 0.43]); const r = Number(x.toFixed(1)); const rs = pyFloat(r); return out([rs], [pyFloat(Math.trunc(x * 10) / 10 === r ? r + 0.1 : Math.trunc(x * 10) / 10), String(Math.round(x)), String(x)].filter(v => v !== rs).map(v => String(v)), 'print(round(' + x + ', 1))'); }
+    const x = QR.int(1, 99) + QR.pick([0.12, 0.34, 0.67, 0.78, 0.91, 0.43]); const r = Math.round(x);
+    return out([String(r)], [String(r + 1), String(r - 1), String(x), String(Math.trunc(x) === r ? r + 1 : Math.trunc(x))].filter(v => v !== String(r)), 'print(round(' + x + '))');
+};
+QG.bi2 = () => {
+    const a = -QR.int(2, 30), b = QR.int(2, 30), k = QR.pick(['sum', 'diff', 'one']);
+    if (k === 'sum') return out([String(Math.abs(a) + b)], [String(a + b), String(-(Math.abs(a) + b)), String(b), 'Error'], 'print(abs(' + a + ') + abs(' + b + '))');
+    if (k === 'diff') return out([String(Math.abs(a - b))], [String(a - b), String(Math.abs(a) - b), String(Math.abs(a) + b), 'Error'].filter(x => x !== String(Math.abs(a - b))), 'print(abs(' + a + ' - ' + b + '))');
+    return out([String(Math.abs(a))], [String(a), String(-Math.abs(a) - 1), '0', 'Error'], 'print(abs(' + a + '))');
+};
+QG.bi3 = () => {
+    const k = QR.pick(['a', 'ab', 'abs']), a = QR.int(1, 3), n = QR.int(3, 6), s = QR.int(2, 3), b = a + n + QR.int(1, 3);
+    const rng = [];
+    if (k === 'a') { for (let i = 0; i < n; i++) rng.push(i); return MK(Q_OUT, 'print(list(range(' + n + ')))', pyRepr(rng), [pyRepr(rng.map(x => x + 1)), pyRepr(rng.concat([n])), pyTuple(rng)], [pyRepr(rng)]); }
+    if (k === 'ab') { for (let i = a; i < b; i++) rng.push(i); return MK(Q_OUT, 'print(list(range(' + a + ', ' + b + ')))', pyRepr(rng), [pyRepr(rng.concat([b])), pyRepr(rng.slice(1)), pyRepr(rng.map(x => x - 1))], [pyRepr(rng)]); }
+    for (let i = a; i < b; i += s) rng.push(i); return MK(Q_OUT, 'print(list(range(' + a + ', ' + b + ', ' + s + ')))', pyRepr(rng), [pyRepr(rng.concat([b])), pyRepr(rng.map(x => x + 1)), pyRepr((() => { const t = []; for (let i = a; i < b; i++) t.push(i); return t; })())], [pyRepr(rng)]);
+};
+QG.bi4 = () => {
+    const pool = ['True', 'False', '1', '0', '"a"', '""', '5', '[]'], truthy = v => !(v === 'False' || v === '0' || v === '""' || v === '[]');
+    const l = Array.from({ length: 3 }, () => QR.pick(pool)), f = QR.pick(['all', 'any']);
+    const r = f === 'all' ? l.every(truthy) : l.some(truthy); const o = r ? 'True' : 'False';
+    return MK(Q_OUT, 'print(' + f + '([' + l.join(', ') + ']))', o, [r ? 'False' : 'True', 'Error', l[0]], [o]);
+};
+QG.bi5 = () => {
+    const l = QR.some(QNAMES, 2 + QR.int(0, 1)), st = QR.pick([1, 0, 5, 10]);
+    const lines = l.map((x, i) => (i + st) + ' ' + x);
+    return MK(Q_OUT, 'names = ' + pyRepr(l).replace(/'/g, '"') + '\nfor i, name in enumerate(names' + (st ? ', ' + st : '') + '):\n    print(i, name)', qJ(lines), [qJ(l.map((x, i) => (i + st + 1) + ' ' + x)), qJ(l.map((x, i) => x + ' ' + (i + st))), qJ(l.map((x, i) => (i + (st === 0 ? 1 : 0)) + ' ' + x)), 'Error'].filter(x => x !== qJ(lines)), lines);
+};
+QG.bi6 = () => {
+    const n = QR.pick([5, 8, 10, 12, 15, 16, 20, 31]), f = QR.pick(['bin', 'hex', 'oct']);
+    const o = { bin: '0b' + n.toString(2), hex: '0x' + n.toString(16), oct: '0o' + n.toString(8) }[f];
+    const bad = [n.toString(2), '0b' + n, '0x' + n, n.toString(16), '0o' + n.toString(2), '0b' + n.toString(8)].filter(x => x !== o);
+    return out([o], bad, 'print(' + f + '(' + n + '))');
+};
+/* ---- map / filter / reduce ---- */
+QG.mf0 = () => {
+    const l = QR.some(['abc', 'xyz', 'cat', 'dog', 'sun', 'red', 'fun'], 2), k = QR.pick(['rev', 'up', 'ex']);
+    const body = { rev: 's[::-1]', up: 's.upper()', ex: 's + "!"' }[k], fn = { rev: s => s.split('').reverse().join(''), up: s => s.toUpperCase(), ex: s => s + '!' }[k];
+    const o = pyRepr(l.map(fn));
+    return MK(Q_OUT, 'def f(s):\n    return ' + body + '\n\nprint(list(map(f, ' + pyRepr(l).replace(/'/g, '"') + ')))', o, [pyRepr(l), l.map(fn).join(''), 'Error', pyRepr(l.map(s => s.toUpperCase() === fn(s) ? s + '?' : s.toUpperCase()))].filter(x => x !== o), [o]);
+};
+QG.mf1 = () => {
+    const l = QR.some(['Osama', 'Omar', 'Ali', 'Ahmed', 'Mona', 'Nour', 'Sara', 'Salma', 'Hassan'], 4), k = QR.pick(['ends', 'starts', 'long']);
+    const ch = k === 'ends' ? QR.pick(['a', 'r', 'd']) : QR.pick(['O', 'A', 'S']);
+    const test = { ends: n => n.endsWith(ch), starts: n => n.startsWith(ch), long: n => n.length > 4 }[k];
+    const expr = { ends: 'n.endswith("' + ch + '")', starts: 'n.startswith("' + ch + '")', long: 'len(n) > 4' }[k];
+    const r = l.filter(test); const o = pyRepr(r);
+    const bad = [pyRepr(l.filter(n => !test(n))), pyRepr(l), pyRepr(r.slice(1)), pyRepr(r.slice().reverse()), '[]'].filter(x => x !== o);
+    return MK(Q_OUT, 'names = ' + pyRepr(l).replace(/'/g, '"') + '\nres = filter(lambda n: ' + expr + ', names)\nprint(list(res))', o, bad, [o]);
+};
+QG.mf3 = () => {
+    const l = [QR.int(1, 5), QR.int(2, 7), QR.int(1, 9), QR.int(3, 8)], k = QR.int(2, 5), op = QR.pick(['*', '+', '**']);
+    const f = op === '**' ? (x => x * x) : (op === '*' ? x => x * k : x => x + k); const e = op === '**' ? 'n ** 2' : 'n ' + op + ' ' + k;
+    const o = pyRepr(l.map(f));
+    return MK(Q_OUT, 'nums = ' + pyRepr(l) + '\nres = map(lambda n: ' + e + ', nums)\nprint(list(res))', o, [pyRepr(l), pyRepr(l.map(x => x + k === f(x) ? x * k : x + k)), pyRepr(l.map(x => x * 2)), 'Error'].filter(x => x !== o), [o]);
+};
+QG.mf4 = () => {
+    const l = Array.from({ length: QR.int(3, 4) }, () => QR.int(1, 5)), op = QR.pick(['*', '+', 'max']);
+    const r = op === '*' ? l.reduce((a, b) => a * b, 1) : op === '+' ? l.reduce((a, b) => a + b, 0) : Math.max.apply(null, l);
+    const e = op === 'max' ? 'a if a > b else b' : 'a ' + op + ' b';
+    return out([String(r)], [String(l.reduce((a, b) => a * b, 1)), String(l.reduce((a, b) => a + b, 0)), pyRepr(l), 'Error'].filter(x => x !== String(r)), 'from functools import reduce\nnums = ' + pyRepr(l) + '\nprint(reduce(lambda a, b: ' + e + ', nums))');
+};
+/* ---- modules ---- */
+QG.mod0 = () => { const m = QR.pick(['random', 'math', 'datetime', 'os', 'sys', 'time']); return MK('عايز تستورد موديول ' + m + ' وتستخدمه في الكود. أي سطر صح؟', '', 'import ' + m, ['include ' + m, 'using ' + m, 'import ' + m + '()'], null); };
+QG.mod1 = () => { const P = QR.pick([['my_mod', 'say_welcome'], ['tools', 'calc_total'], ['helpers', 'greet_user'], ['utils', 'show_menu']]); return MK('عايز تستورد دالة واحدة بس اسمها ' + P[1] + ' من ملف ' + P[0] + '.py. أي سطر صح؟', '', 'from ' + P[0] + ' import ' + P[1], ['import ' + P[1] + ' from ' + P[0], 'import ' + P[0] + '.' + P[1], 'from ' + P[1] + ' import ' + P[0]], null); };
+QG.mod2 = () => { const P = QR.pick([['my_mod', 'say_welcome', 'hello'], ['tools', 'calc_total', 'total'], ['helpers', 'greet_user', 'greet'], ['utils', 'show_menu', 'menu']]); return MK('عايز تستورد الدالة ' + P[1] + ' من ' + P[0] + ' باسم جديد ' + P[2] + '. أي سطر صح؟', '', 'from ' + P[0] + ' import ' + P[1] + ' as ' + P[2], ['import ' + P[0] + '.' + P[1] + ' ' + P[2], 'from ' + P[0] + ' import ' + P[1] + ' = ' + P[2], 'rename ' + P[1] + ' to ' + P[2]], null); };
+QG.mod4 = () => {
+    const p = QR.pick(['requests', 'pillow', 'flask', 'numpy', 'selenium']), up = QR.chance(0.4);
+    const ok = up ? 'بيشيل ويحذف باكدج ' + p + ' من الجهاز' : 'بينزّل ويثبّت باكدج ' + p + ' من PyPI';
+    const bad = up ? ['بينزّل ويثبّت باكدج ' + p, 'بيشغّل مكتبة ' + p, 'بيعمل ملف ' + p + '.py'] : ['بيحذف الباكدج ' + p, 'بيشغّل مكتبة ' + p, 'بيعمل ملف ' + p + '.py'];
+    return MK('الأمر pip ' + (up ? 'uninstall' : 'install') + ' ' + p + ' بيعمل إيه؟', '', ok, bad, null);
+};
+/* ---- date time ---- */
+function qDate(y, m, d) { return new Date(Date.UTC(y, m - 1, d)); }
+QG.dt0 = () => {
+    const y = QR.int(2019, 2024), m1 = QR.int(1, 6), d1 = QR.int(1, 28), m2 = m1 + QR.int(1, 5), d2 = QR.int(1, 28);
+    const diff = Math.round((qDate(y, m2, d2) - qDate(y, m1, d1)) / 86400000);
+    return out([String(diff)], [String(diff - 1), String(diff + 1), String(diff + 30), 'Error'].filter(x => x !== String(diff)), 'from datetime import date\nd1 = date(' + y + ', ' + m1 + ', ' + d1 + ')\nd2 = date(' + y + ', ' + m2 + ', ' + d2 + ')\nprint((d2 - d1).days)');
+};
+QG.dt1 = () => {
+    const y = QR.int(2019, 2025), m = QR.int(1, 12), d = QR.int(1, 28); const mn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const p2 = n => String(n).padStart(2, '0');
+    const F = [['%d / %b / %y', p2(d) + ' / ' + mn[m - 1] + ' / ' + p2(y % 100)], ['%Y-%m-%d', y + '-' + p2(m) + '-' + p2(d)], ['%d/%m/%Y', p2(d) + '/' + p2(m) + '/' + y], ['%b %d, %Y', mn[m - 1] + ' ' + p2(d) + ', ' + y], ['%d-%b-%Y', p2(d) + '-' + mn[m - 1] + '-' + y]];
+    const f = QR.pick(F), bad = F.filter(x => x !== f).map(x => x[0]);
+    return MK('عندك date بتاعة ' + y + '-' + p2(m) + '-' + p2(d) + ' وعايز تطبعها بصيغة ' + f[1] + '. أي تنسيق strftime صح؟', '', f[0], bad, null);
+};
+QG.dt2 = () => {
+    const y = QR.int(2019, 2025), m = QR.int(1, 12), d = QR.int(1, 28), a = QR.pick(['year', 'month', 'day']);
+    const v = { year: y, month: m, day: d }[a];
+    return out([String(v)], [String(y), String(m), String(d), 'Error'].filter(x => x !== String(v)), 'from datetime import date\nd = date(' + y + ', ' + m + ', ' + d + ')\nprint(d.' + a + ')');
+};
+QG.dt3 = () => {
+    const y = QR.int(2019, 2025), m = QR.int(1, 12), d = QR.int(1, 28), h = QR.int(1, 23), mi = QR.int(1, 59), a = QR.pick(['hour', 'minute', 'month', 'year']);
+    const v = { hour: h, minute: mi, month: m, year: y }[a];
+    return out([String(v)], [String(h), String(mi), String(m), String(d), 'Error'].filter(x => x !== String(v)), 'from datetime import datetime\ndt = datetime(' + y + ', ' + m + ', ' + d + ', ' + h + ', ' + mi + ')\nprint(dt.' + a + ')');
+};
+/* ---- generators / decorators ---- */
+QG.gen0 = () => {
+    const a = QR.int(1, 5), b = QR.int(6, 9), c = QR.int(10, 20), k = QR.pick(['yl', 'rt']);
+    if (k === 'yl') return MK(Q_OUT, 'def count():\n    yield ' + a + '\n    yield ' + b + '\n    yield ' + c + '\n\nprint(list(count()))', pyRepr([a, b, c]), [pyRepr([a]), pyRepr([c, b, a]), pyTuple([a, b, c]), 'Error'], [pyRepr([a, b, c])]);
+    return out([String(a)], [String(a + b + c), pyRepr([a, b, c]), String(c), 'Error'], 'def get():\n    return ' + a + '\n    return ' + b + '\n    return ' + c + '\n\nprint(get())');
+};
+QG.gen1 = () => {
+    const v = QR.some([1, 2, 3, 4, 5, 6, 7, 8, 9], 3), n = QR.int(2, 3);
+    const code = 'def gen():\n' + v.map(x => '    yield ' + x).join('\n') + '\n\ng = gen()\n' + 'print(next(g))\n'.repeat(n).trim();
+    const l = v.slice(0, n).map(String);
+    return out(l, [qJ(l.slice().reverse()), qJ(Array(n).fill(String(v[0]))), qJ(v.map(String).concat([])), 'Error'].filter(x => x !== qJ(l) && !(n === 1)), code);
+};
+QG.gen2 = () => {
+    const a = QR.pick(['Start', 'Begin', 'Before']), b = QR.pick(['End', 'Finish', 'After']), m = QR.pick(['Hi', 'Hello', 'Welcome']);
+    const code = 'def deco(func):\n    def wrapper():\n        print("' + a + '")\n        func()\n        print("' + b + '")\n    return wrapper\n\n@deco\ndef greet():\n    print("' + m + '")\n\ngreet()';
+    const ok = qJ([a, m, b]);
+    return MK(Q_OUT, code, ok, [qJ([m]), qJ([m, a, b]), qJ([a, b, m]), 'Error'], [a, m, b]);
+};
+/* ---- zip, docstring ---- */
+QG.col0 = () => {
+    const n = QR.some(['A', 'B', 'C', 'D'], 3), ag = [QR.int(10, 20), QR.int(21, 30), QR.int(31, 40)], cut = QR.chance(0.4) ? 2 : 3;
+    const ages = ag.slice(0, cut), lines = []; for (let i = 0; i < Math.min(n.length, ages.length); i++) lines.push(n[i] + ' ' + ages[i]);
+    return MK(Q_OUT, 'names = ' + pyRepr(n).replace(/'/g, '"') + '\nages = ' + pyRepr(ages) + '\nfor n, a in zip(names, ages):\n    print(n, a)', qJ(lines), [qJ(n.map((x, i) => x + ' ' + ag[(i + 1) % ag.length])), qJ(n.map((x, i) => x + ' ' + ag[i])) === qJ(lines) ? 'Error' : qJ(n.map((x, i) => x + ' ' + ag[i])), 'Error', qJ(lines.slice().reverse())].filter(x => x !== qJ(lines)), lines);
+};
+QG.col1 = () => {
+    const f = QR.pick(['hello', 'greet', 'welcome', 'show']), t = QR.pick(['Says hello', 'Greets the user', 'Shows a message', 'Prints a welcome']);
+    return out([t], ['None', f, 'Error', '"""' + t + '"""'], 'def ' + f + '():\n    """' + t + '"""\n    print("x")\n\nprint(' + f + '.__doc__)');
+};
+/* ---- errors ---- */
+QG.err0 = () => {
+    const s = QR.pick(['abc', '12', '3.5', '7', 'x1', '40']), A = QR.pick(['Not a number', 'Bad value']), B = QR.pick(['OK', 'Valid']);
+    let ok; try { if (/^-?\d+$/.test(s)) ok = true; else ok = false; } catch (e) { }
+    const lines = ok ? [B, 'Done'] : [A, 'Done'];
+    return MK(Q_OUT, 'try:\n    num = int("' + s + '")\nexcept ValueError:\n    print("' + A + '")\nelse:\n    print("' + B + '")\nfinally:\n    print("Done")', qJ(lines), [qJ(ok ? [A, 'Done'] : [B, 'Done']), qJ([lines[0]]), qJ(['Done']), 'Error'], lines);
+};
+QG.err1 = () => {
+    const a = QR.int(4, 20), b = QR.pick([0, 0, 2, 4, 5]), A = QR.pick(['Cannot divide', 'Zero!']);
+    const lines = b === 0 ? [A, 'Finished'] : [String(a / b), 'Finished'];
+    const r = b === 0 ? [A, 'Finished'] : [pyFloat(a / b), 'Finished'];
+    return MK(Q_OUT, 'try:\n    print(' + a + ' / ' + b + ')\nexcept ZeroDivisionError:\n    print("' + A + '")\nfinally:\n    print("Finished")', qJ(r), [qJ([r[0]]), qJ(['Finished']), b === 0 ? 'Error' : qJ([A, 'Finished']), qJ(['Finished', r[0]])].filter(x => x !== qJ(r)), r);
+};
+QG.err2 = () => {
+    const l = QR.some([10, 20, 30, 40], 3), i = QR.int(0, 4), ok = i < 3;
+    const lines = ok ? [String(l[i]), 'No error'] : ['Index problem'];
+    return MK(Q_OUT, 'nums = ' + pyRepr(l) + '\ntry:\n    print(nums[' + i + '])\nexcept IndexError:\n    print("Index problem")\nelse:\n    print("No error")', qJ(lines), [qJ(ok ? ['Index problem'] : [String(l[0]), 'No error']), 'Error', qJ([String(l[(i + 1) % 3]), 'No error']), qJ(['No error'])].filter(x => x !== qJ(lines)), lines);
+};
+QG.err3 = () => {
+    const t = QR.int(16, 21), age = QR.int(12, 25), msg = QR.pick(['Too young', 'Not allowed', 'Underage']);
+    const lines = age < t ? ['Caught'] : ['Welcome'];
+    return MK(Q_OUT, 'def check(age):\n    if age < ' + t + ':\n        raise ValueError("' + msg + '")\n    return "Welcome"\n\ntry:\n    print(check(' + age + '))\nexcept ValueError:\n    print("Caught")', lines[0], [age < t ? 'Welcome' : 'Caught', msg, 'Error', 'None'], lines);
+};
+/* ---- regex ---- */
+QG.re0 = () => {
+    const M = { '\\d': 'أي رقم من 0 لـ 9', '\\D': 'أي حرف غير الرقم', '\\w': 'أي حرف أو رقم أو _', '\\s': 'أي مسافة أو Tab أو سطر جديد', '\\W': 'أي رمز مش حرف ولا رقم' };
+    const k = Object.keys(M), s = QR.pick(k);
+    return MK('في الـ Regex، الرمز ' + s + ' بيطابق إيه؟', '', M[s], QR.some(k.filter(x => x !== s).map(x => M[x]).concat(['حرف ' + s.slice(1) + ' نفسه']), 3), null);
+};
+QG.re1 = () => {
+    const M = { '*': 'صفر مرة أو أكتر', '+': 'مرة واحدة أو أكتر', '?': 'صفر أو مرة واحدة', '{3}': 'تلات مرات بالظبط' };
+    const k = Object.keys(M), s = QR.pick(k);
+    return MK('إيه معنى الرمز ' + s + ' بعد حرف في الـ Regex؟', '', M[s], k.filter(x => x !== s).map(x => M[x]), null);
+};
+QG.re2 = () => {
+    const nums = [QR.int(1, 9), QR.int(10, 99), QR.int(100, 500)], w = QR.some(['cats', 'dogs', 'apples', 'books', 'cars'], 3);
+    const parts = []; for (let i = 0; i < 3; i++) parts.push(nums[i] + ' ' + w[i]); const txt = 'I have ' + parts.join(' and ');
+    const p = QR.pick(['\\d', '\\d+', '[a-z]+']);
+    const re = { '\\d': /\d/g, '\\d+': /\d+/g, '[a-z]+': /[a-z]+/g }[p]; const r = txt.match(re);
+    const alt = { '\\d': txt.match(/\d+/g), '\\d+': txt.match(/\d/g), '[a-z]+': txt.match(/\w+/g) }[p];
+    return MK(Q_OUT, 'import re\ntxt = "' + txt + '"\nprint(re.findall(r"' + p + '", txt))', pyRepr(r), [pyRepr(alt), pyRepr(r.map(x => /^\d+$/.test(x) ? Number(x) : x)), pyRepr([txt]), '[]'].filter(x => x !== pyRepr(r)), [pyRepr(r)]);
+};
+QG.re3 = () => { const s = QR.pick(['.', '+', '*', '?', '$']); return MK('عايز تطابق علامة ' + s + ' الحقيقية في النص مش معناها الخاص في الـ Regex. تكتبها إزاي في النمط؟', '', '\\' + s, [s, '/' + s, '%' + s], null); };
+QG.re4 = () => {
+    const t = QR.pick([['a1b22c333', '\\d', '#'], ['I have 2 cats', '\\d', 'N'], ['one  two   three', '\\s+', '-'], ['a1b2c3', '\\d+', '_']]);
+    const r = t[0].replace(new RegExp(t[1], 'g'), t[2]); const only1 = t[0].replace(new RegExp(t[1]), t[2]);
+    return MK(Q_OUT, 'import re\ntxt = "' + t[0] + '"\nprint(re.sub(r"' + t[1] + '", "' + t[2] + '", txt))', r, [t[0], only1 === r ? r + t[2] : only1, pyRepr(t[0].split(new RegExp(t[1])))].filter(x => x !== r), [r]);
+};
+QG.re5 = () => {
+    const w = QR.pick(['Hello', 'Python', 'Code']), txt = QR.pick([w + ' world', 'say ' + w, w, 'I love ' + w + ' a lot']), k = QR.pick(['^', '$']);
+    const r = k === '^' ? txt.startsWith(w) : txt.endsWith(w); const o = r ? 'True' : 'False';
+    const pat = k === '^' ? '^' + w : w + '$';
+    return MK(Q_OUT, 'import re\ntxt = "' + txt + '"\nprint(bool(re.search(r"' + pat + '", txt)))', o, [r ? 'False' : 'True', 'Error', txt], [o]);
+};
+/* ---- OOP ---- */
+QG.oop0 = () => {
+    const cl = QR.pick(['Member', 'Student', 'User', 'Player']), at = QR.pick(['name', 'title', 'nick']), v = QR.pick(QNAMES), k = QR.pick(['attr', 'meth']);
+    if (k === 'attr') return out([v], [at, cl, 'Error'], 'class ' + cl + ':\n    def __init__(self, ' + at + '):\n        self.' + at + ' = ' + at + '\n\nm = ' + cl + '("' + v + '")\nprint(m.' + at + ')');
+    return out(['Hi ' + v], [v, 'Hi', 'Error', 'Hi ' + at], 'class ' + cl + ':\n    def __init__(self, ' + at + '):\n        self.' + at + ' = ' + at + '\n\n    def greet(self):\n        return "Hi " + self.' + at + '\n\nm = ' + cl + '("' + v + '")\nprint(m.greet())');
+};
+QG.oop1 = () => {
+    const cl = QR.pick(['A', 'Car', 'Box', 'Robot']), msg = QR.pick(['Created', 'Hello', 'Ready']), n = QR.int(1, 3);
+    const lines = Array(n).fill(msg);
+    const objs = Array.from({ length: n }, (_, i) => 'o' + (i + 1) + ' = ' + cl + '()').join('\n');
+    return MK(Q_OUT, 'class ' + cl + ':\n    def __init__(self):\n        print("' + msg + '")\n\n' + objs, n === 1 ? msg : qJ(lines), [qJ(Array(n + 1).fill(msg)), 'مش هيتطبع حاجة', 'Error', n === 1 ? qJ([msg, msg]) : msg].filter(x => x !== (n === 1 ? msg : qJ(lines))), lines);
+};
+QG.oop2 = () => {
+    const a = QR.int(2, 9), b = QR.int(2, 9), k = QR.int(2, 4), who = QR.chance(0.5);
+    const r = (who ? b : a) * k;
+    return out([String(r)], [String((who ? a : b) * k), String(a * b), String(a + b), 'Error'].filter(x => x !== String(r)), 'class P:\n    def __init__(self, n):\n        self.n = n\n\n    def mul(self):\n        return self.n * ' + k + '\n\np1 = P(' + a + ')\np2 = P(' + b + ')\nprint(' + (who ? 'p2' : 'p1') + '.mul())');
+};
+QG.oop3 = () => {
+    const par = QR.pick(['Animal', 'Vehicle', 'Person']), ch = QR.pick(['Dog', 'Car', 'Student']), w = QR.pick(['...', 'Hello', 'Hi']), w2 = QR.pick(['Woof', 'Vroom', 'Study']), ov = QR.chance(0.5);
+    const code = 'class ' + par + ':\n    def speak(self):\n        return "' + w + '"\n\nclass ' + ch + '(' + par + '):\n' + (ov ? '    def speak(self):\n        return "' + w2 + '"' : '    pass') + '\n\nprint(' + ch + '().speak())';
+    const o = ov ? w2 : w;
+    return out([o], [ov ? w : w2, 'Error', 'None', par].filter(x => x !== o), code);
+};
+QG.oop4 = () => {
+    const a = QR.int(1, 9), b = QR.int(10, 50), k = QR.pick(['cls', 'inst']);
+    if (k === 'cls') return out([String(b)], [String(a), 'Error', String(a + b)], 'class A:\n    count = ' + a + '\n\nx = A()\nA.count = ' + b + '\nprint(x.count)');
+    return out([String(a)], [String(b), 'Error', String(a + b)], 'class A:\n    count = ' + a + '\n\nx = A()\ny = A()\nx.count = ' + b + '\nprint(y.count)');
+};
+QG.oop5 = () => {
+    const w = QR.int(2, 9), h = QR.int(2, 9), at = QR.pick(['area', 'size']);
+    return out([String(w * h)], [String(w + h), at, 'Error', 'None'], 'class Rect:\n    def __init__(self, w, h):\n        self.w = w\n        self.h = h\n\n    @property\n    def ' + at + '(self):\n        return self.w * self.h\n\nr = Rect(' + w + ', ' + h + ')\nprint(r.' + at + ')');
+};
+/* ---- sqlite ---- */
+QG.sql2 = () => {
+    const l = QR.some(QSKILLS, QR.int(3, 4)), k = QR.pick(['one', 'all', 'cnt']);
+    const code = 'import sqlite3\ndb = sqlite3.connect(":memory:")\ncur = db.cursor()\ncur.execute("create table skills(name text)")\n' + l.map(x => 'cur.execute("insert into skills values (\'' + x + '\')")').join('\n') + '\ncur.execute("select name from skills")\n';
+    if (k === 'one') return MK(Q_OUT, code + 'print(cur.fetchone())', pyTuple([l[0]]), [pyRepr(l.map(x => [x]).map(t => t[0]).slice(0, 1)), pyRepr(l), pyRepr(l.map(x => [x])), l[0]].filter(x => x !== pyTuple([l[0]])), [pyTuple([l[0]])]);
+    if (k === 'all') return MK(Q_OUT, code + 'print(cur.fetchall())', '[' + l.map(x => pyTuple([x])).join(', ') + ']', [pyTuple([l[0]]), pyRepr(l), '(' + l.map(x => pyRepr(x)).join(', ') + ')', 'Error'], ['[' + l.map(x => pyTuple([x])).join(', ') + ']']);
+    return out([String(l.length)], [String(l.length - 1), '1', 'Error', String(l.length + 1)].filter(x => x !== String(l.length)), code + 'print(len(cur.fetchall()))');
+};
+QG.sql3 = () => {
+    const S = [['تعدّل بيانات موجودة فعلًا في جدول', 'UPDATE'], ['تمسح صف من جدول', 'DELETE'], ['تضيف صف جديد في جدول', 'INSERT'], ['تقرا بيانات من جدول', 'SELECT'], ['تعمل جدول جديد', 'CREATE']];
+    const s = QR.pick(S); return MK('عايز ' + s[0] + '. أي أمر SQL بتستخدمه؟', '', s[1], S.filter(x => x[1] !== s[1]).map(x => x[1]), null);
+};
+/* ---- advanced ---- */
+QG.adv0 = () => {
+    const A = QR.pick(['Loaded', 'Module ready', 'Hi']), B = QR.pick(['Main', 'Running', 'Direct']), direct = QR.chance(0.5);
+    const code = 'print("' + A + '")\n\nif __name__ == "__main__":\n    print("' + B + '")';
+    const q = direct ? 'الملف ده اتشغّل مباشرة. ' + Q_OUT : 'الملف ده اتعمله import من ملف تاني ومش اتشغّل مباشرة. ' + Q_OUT;
+    return direct ? MK(q, code, qJ([A, B]), [A, B, qJ([B, A]), 'Error'], null) : MK(q, code, A, [B, qJ([A, B]), 'مش هيتطبع حاجة', 'Error'], null);
+};
+/* ---- flask ---- */
+QG.fl0 = () => {
+    const p = QR.pick(['/about', '/contact', '/skills', '/login', '/blog']), f = QR.pick(['home', 'index', 'page']);
+    return MK('الدالة ' + f + ' في الكود ده هتتنادى لما حد يفتح أنهي مسار في المتصفح؟', 'from flask import Flask\napp = Flask(__name__)\n\n@app.route("' + p + '")\ndef ' + f + '():\n    return "Hello"', p, ['/', '/' + f, '/static'].filter(x => x !== p), null);
+};
+QG.fl3 = () => { const v = QR.pick(['name', 'title', 'user', 'skill']); return MK('في Jinja جوه التمبلت، عايز تطبع قيمة متغير اسمه ' + v + '. تكتب إيه؟', '', '{{ ' + v + ' }}', ['{% ' + v + ' %}', '$( ' + v + ' )', '<' + v + '>'], null); };
+/* ---- numpy ---- */
+QG.np0 = () => {
+    const l = Array.from({ length: QR.int(3, 4) }, () => QR.int(1, 9)), op = QR.pick(['*', '+', '**']), k = op === '**' ? 2 : QR.int(2, 5);
+    const r = l.map(x => op === '*' ? x * k : op === '+' ? x + k : x * x);
+    return MK(Q_OUT, 'import numpy as np\na = np.array(' + pyRepr(l) + ')\nprint(a ' + op + ' ' + k + ')', npRepr(r), [npRepr(l), pyRepr(r), op === '*' ? pyRepr(l.concat(Array(k - 1).fill(0)).slice(0, l.length * k)) : 'Error', npRepr(l.map(x => x + k)) === npRepr(r) ? 'Error' : npRepr(l.map(x => x + k))].filter(x => x !== npRepr(r)), [npRepr(r)]);
+};
+QG.np1 = () => {
+    const l = [QR.int(1, 5), QR.int(1, 5)], k = QR.int(2, 3), isNp = QR.chance(0.5);
+    const rep = []; for (let i = 0; i < k; i++) rep.push.apply(rep, l);
+    const code = isNp ? 'import numpy as np\nx = np.array(' + pyRepr(l) + ')\nprint(x * ' + k + ')' : 'x = ' + pyRepr(l) + '\nprint(x * ' + k + ')';
+    return isNp ? MK(Q_OUT, code, npRepr(l.map(x => x * k)), [pyRepr(rep), npRepr(l), 'Error'], [npRepr(l.map(x => x * k))]) : MK(Q_OUT, code, pyRepr(rep), [pyRepr(l.map(x => x * k)), pyRepr(l), 'Error'], [pyRepr(rep)]);
+};
+QG.np3 = () => {
+    const l = Array.from({ length: 6 }, (_, i) => (i + 1) * QR.pick([5, 10])).sort((a, b) => a - b).filter((x, i, a) => a.indexOf(x) === i); const a = QR.int(0, 2), b = QR.int(a + 2, Math.min(l.length, a + 4));
+    const r = l.slice(a, b);
+    return MK(Q_OUT, 'import numpy as np\na = np.array(' + pyRepr(l) + ')\nprint(a[' + a + ':' + b + '])', npRepr(r), [npRepr(l.slice(a, b + 1)), npRepr(l.slice(a + 1, b + 1)), npRepr(l.slice(Math.max(0, a - 1), b)), pyRepr(r)].filter(x => x !== npRepr(r)), [npRepr(r)]);
+};
+QG.np4 = () => {
+    const P = QR.pick([[6, 2, 3], [8, 2, 4], [12, 3, 4], [12, 4, 3], [6, 3, 2], [10, 2, 5]]); const n = P[0], r = P[1], c = P[2];
+    return MK(Q_OUT, 'import numpy as np\na = np.arange(' + n + ')\nprint(a.reshape(' + r + ', ' + c + ').shape)', '(' + r + ', ' + c + ')', ['(' + c + ', ' + r + ')', '(' + n + ',)', '(' + n + ', 1)'], ['(' + r + ', ' + c + ')']);
+};
+/* ---- venv ---- */
+QG.venv1 = () => { const n = QR.pick(['myenv', 'venv', 'env', 'projectenv', 'myapp_env']); return MK('أمر إنشاء بيئة افتراضية جديدة اسمها ' + n + '؟', '', 'python -m venv ' + n, ['pip install venv ' + n, 'python new venv ' + n, 'venv create ' + n], null); };
+QG.venv2 = () => { const n = QR.pick(['myenv', 'venv', 'env', 'projectenv']); return MK('بعد إنشاء الـ venv اسمها ' + n + ' في ويندوز، بتفعّلها إزاي؟', '', n + '\\Scripts\\activate', [n + '\\bin\\activate', 'activate ' + n, 'python ' + n + ' --on'], null); };
+
+/* ---- Command Line (Cmder / Unix-style commands taught in the course) ---- */
+QG.cmd2 = () => {
+    const S = [['عايز تعرض الملفات والفولدرات الموجودة في المكان اللي إنت فيه', 'ls', ['cd', 'cat', 'echo']], ['عايز تعرف مسار المكان أو الفولدر اللي إنت واقف فيه دلوقتي', 'pwd', ['ls', 'cd', 'cat']], ['عايز تعرض كل الملفات بما فيها المخفية في الفولدر الحالي', 'ls -a', ['ls -x', 'cd -a', 'pwd -a']]];
+    const s = QR.pick(S.slice(0, 2)); return MK(s[0] + '. إيه الأمر؟', '', s[1], s[2], null);
+};
+QG.cmd3 = () => {
+    const f = QR.pick(['Documents', 'projects', 'Downloads', 'python', 'notes']), k = QR.pick(['in', 'up', 'home']);
+    if (k === 'in') return MK('إنت واقف في فولدر وعايز تدخل الفولدر اللي جواه واسمه ' + f + '. إيه الأمر؟', '', 'cd ' + f, ['ls ' + f, 'mkdir ' + f, 'open ' + f], null);
+    if (k === 'up') return MK('إنت جوه فولدر ' + f + ' وعايز ترجع فولدر واحد لورا للفولدر الأب. إيه الأمر؟', '', 'cd ..', ['cd ' + f, 'cd .', 'back'], null);
+    return MK('إنت جوه فولدر ' + f + ' وعايز ترجع للفولدر الرئيسي بتاعك اسمه Home بسرعة. إيه الأمر؟', '', 'cd ~', ['cd ..', 'cd ' + f, 'home'], null);
+};
+QG.cmd4 = () => {
+    const f = QR.pick(['Python', 'projects', 'backup', 'images', 'work']), t = QR.pick(['notes.txt', 'app.py', 'index.html', 'todo.txt']), k = QR.pick(['dir', 'file']);
+    if (k === 'dir') return MK('عايز تعمل فولدر جديد اسمه ' + f + ' جوه المكان الحالي. إيه الأمر؟', '', 'mkdir ' + f, ['cd ' + f, 'touch ' + f, 'new ' + f], null);
+    return MK('عايز تعمل ملف فاضي جديد اسمه ' + t + '. إيه الأمر؟', '', 'touch ' + t, ['mkdir ' + t, 'cd ' + t, 'new ' + t], null);
+};
+QG.cmd5 = () => {
+    const a = QR.pick(['old.txt', 'draft.txt', 'a.txt', 'notes.txt']), b = QR.pick(['new.txt', 'final.txt', 'b.txt', 'backup.txt']), d = QR.pick(['docs', 'archive', 'backup']), k = QR.pick(['ren', 'move', 'copy', 'del']);
+    if (k === 'ren') return MK('عندك ملف اسمه ' + a + ' وعايز تغيّر اسمه لـ ' + b + '. إيه الأمر؟', '', 'mv ' + a + ' ' + b, ['mv ' + b + ' ' + a, 'cp ' + a + ' ' + b, 'rename ' + a], null);
+    if (k === 'move') return MK('عايز تنقل الملف ' + a + ' جوه فولدر ' + d + '. إيه الأمر؟', '', 'mv ' + a + ' ' + d + '/', ['cp ' + a + ' ' + d + '/', 'cd ' + a + ' ' + d, 'touch ' + a + ' ' + d], null);
+    if (k === 'copy') return MK('عايز تعمل نسخة من ' + a + ' باسم ' + b + ' وتسيب الأصل. إيه الأمر؟', '', 'cp ' + a + ' ' + b, ['mv ' + a + ' ' + b, 'rm ' + a + ' ' + b, 'cat ' + a + ' ' + b], null);
+    return MK('عايز تمسح الملف ' + a + '. إيه الأمر؟', '', 'rm ' + a, ['mkdir ' + a, 'cd ' + a, 'cp ' + a], null);
+};
+QG.cmd6 = () => {
+    const f = QR.pick(['old', 'temp', 'cache']), k = QR.pick(['rmdir', 'rmr']);
+    if (k === 'rmdir') return MK('عايز تمسح فولدر فاضي اسمه ' + f + '. إيه الأمر؟', '', 'rmdir ' + f, ['mkdir ' + f, 'cd ' + f, 'touch ' + f], null);
+    return MK('عايز تمسح فولدر اسمه ' + f + ' وفيه ملفات جواه بكل محتوياته. أنسب أمر؟', '', 'rm -r ' + f, ['rmdir ' + f + ' (بيشتغل على الفاضي بس)', 'mkdir -r ' + f, 'cd -r ' + f].map(x => x.replace(' (بيشتغل على الفاضي بس)', '')), null);
+};
+QG.cmd7 = () => {
+    const t = QR.pick(['Hello', 'Welcome', 'Elzero', 'Python']), f = QR.pick(['notes.txt', 'a.txt', 'log.txt']), g = QR.pick(['b.txt', 'c.txt']), k = QR.pick(['cat', 'echo', 'write', 'merge']);
+    if (k === 'cat') return MK('عايز تعرض محتوى الملف ' + f + ' على الشاشة. إيه الأمر؟', '', 'cat ' + f, ['ls ' + f, 'cd ' + f, 'echo ' + f + ' > cat'], null);
+    if (k === 'echo') return MK('بتكتب الأمر ده في الترمينال. إيه اللي هيظهر؟', 'echo "' + t + '"', t, ['"' + t + '"' + ' ' + '"' + t + '"', 'echo', 'Error'], null);
+    if (k === 'write') return MK('عايز تكتب النص ' + t + ' جوه الملف ' + f + ' وده يستبدل أي محتوى قديم. إيه الأمر؟', '', 'echo "' + t + '" > ' + f, ['echo "' + t + '" >> ' + f + ' (بيضيف بس)', 'cat "' + t + '" ' + f, 'cd "' + t + '" ' + f].map(x => x.replace(' (بيضيف بس)', '')), null);
+    return MK('عايز تدمج محتوى ' + f + ' و ' + g + ' في ملف جديد اسمه all.txt. إيه الأمر؟', '', 'cat ' + f + ' ' + g + ' > all.txt', ['cat all.txt > ' + f + ' ' + g, 'echo ' + f + ' ' + g + ' < all.txt', 'cp ' + f + ' ' + g + ' all.txt'], null);
+};
+QG.cmd8 = () => {
+    const a = QR.pick(['Hello', 'First', 'One']), b = QR.pick(['World', 'Second', 'Two']), app = QR.chance(0.5);
+    const lines = app ? [a, b] : [b];
+    return MK('ملف notes.txt فيه سطر واحد: ' + a + '. بتنفّذ الأمر ده، إيه اللي هيبقى محتوى الملف؟', 'echo "' + b + '" ' + (app ? '>>' : '>') + ' notes.txt\ncat notes.txt', app ? qJ(lines) : b, [app ? b : qJ([a, b]), a, 'Error', qJ([b, a])].filter(x => x !== (app ? qJ(lines) : b)), null);
+};
+QG.cmd9 = () => {
+    const w = QR.pick(['error', 'name', 'python', 'todo']), f = QR.pick(['log.txt', 'notes.txt', 'data.txt']), k = QR.pick(['plain', 'i', 'n', 'r', 'v', 'c']);
+    const S = { plain: ['عايز تدوّر على كلمة ' + w + ' جوه الملف ' + f, 'grep "' + w + '" ' + f], i: ['عايز تدوّر على كلمة ' + w + ' جوه ' + f + ' من غير ما يفرق معاك حروف كبيرة وصغيرة', 'grep -i "' + w + '" ' + f], n: ['عايز تدوّر على ' + w + ' في ' + f + ' ويظهرلك رقم كل سطر لاقاه', 'grep -n "' + w + '" ' + f], r: ['عايز تدوّر على ' + w + ' جوه كل الملفات في الفولدر الحالي والفولدرات اللي جواه', 'grep -r "' + w + '" .'], v: ['عايز تعرض السطور اللي مفيهاش كلمة ' + w + ' في ' + f, 'grep -v "' + w + '" ' + f], c: ['عايز تعرف عدد السطور اللي فيها ' + w + ' في ' + f, 'grep -c "' + w + '" ' + f] };
+    const s = S[k]; const bad = Object.keys(S).filter(x => x !== k && x !== 'plain').map(x => S[x][1].replace(new RegExp(w, 'g'), w).replace(f, f)).filter(x => x !== s[1]);
+    return MK(s[0] + '. إيه الأمر؟', '', s[1], QR.some(bad.filter(x => (k === 'r' ? true : x.indexOf(' .') < 0)), 3), null);
+};
+QG.cmd10 = () => {
+    const lines = QR.some(['apple', 'banana', 'cherry', 'mango', 'orange', 'Banana split', 'grape'], 4), p = QR.pick(['an', 'a', 'e', 'r']), ci = QR.chance(0.3), inv = QR.chance(0.25);
+    const m = l => ci ? l.toLowerCase().indexOf(p.toLowerCase()) >= 0 : l.indexOf(p) >= 0;
+    const res = lines.filter(l => inv ? !m(l) : m(l));
+    const cmd = 'grep ' + (inv ? '-v ' : '') + (ci ? '-i ' : '') + '"' + p + '" fruits.txt';
+    const code = 'fruits.txt:\n' + lines.join('\n') + '\n\n$ ' + cmd;
+    const o = res.length ? qJ(res) : 'مفيش حاجة هتتطبع';
+    const bad = [qJ(lines.filter(l => !m(l))), qJ(lines), res.length ? 'مفيش حاجة هتتطبع' : qJ(lines.slice(0, 1))].filter(x => x !== o && x !== '');
+    return MK('الملف fruits.txt ده محتواه، وبتنفّذ الأمر اللي تحته. إيه اللي هيظهر؟', code, o, bad, null);
+};
+QG.cmd11 = () => {
+    const k = QR.pick(['hist', 'tab']);
+    if (k === 'hist') return MK('عايز تشوف الأوامر اللي كتبتها قبل كده في الترمينال. إيه الأمر؟', '', 'history', ['ls', 'cat', 'pwd'], null);
+    return MK('وانت بتكتب اسم ملف أو فولدر طويل في الترمينال، زرار Tab بيعمل إيه؟', '', 'بيكمّل الاسم تلقائي لو مفيش غيره بيطابق اللي كتبته', ['بيمسح اللي كتبته', 'بيقفل الترمينال', 'بينفّذ الأمر مرتين'], null);
+};
+
+/* Static alternates (opts[0] is the correct one; options are shuffled at quiz time) */
+const QALT = {
+ 'introduction-and-variables#1': [
+  { q: 'إزاي تكتب تعليق على أكتر من سطر في بايثون؟', opts: ['""" نص التعليق """', '/* نص التعليق */', '<!-- نص التعليق -->', '// نص التعليق'] },
+  { q: 'أي سطر من دول بايثون هتتجاهله ومش هتنفّذه؟', opts: ['# print("Hello")', 'print("Hello")', 'x = 5', 'print(x)'] }],
+ 'tuples-methods#1': [
+  { q: 'لو t = (1, 2, 3)، أي سطر من دول هيطلّع Error؟', opts: ['t[0] = 9', 'print(t[0])', 'print(len(t))', 'print(t + (4,))'] },
+  { q: 'إيه الفرق الأساسي بين الـ Tuple والـ List؟', opts: ['الـ Tuple متتعدّلش بعد ما تتعمل، والـ List بتتعدّل', 'الـ Tuple بتقبل تكرار والـ List لأ', 'الـ List ثابتة والـ Tuple بتتغيّر', 'مفيش فرق بينهم'] }],
+ 'set-dictionary-methods#4': [],
+ 'operators-type-conversion#4': [
+  { q: 'أي سطر من دول بيقارن x بـ 5 ومبيخزّنش فيه قيمة؟', opts: ['x == 5', 'x = 5', 'x => 5', 'x === 5'] }],
+ 'control-flow#2': [],
+ 'function#5': [],
+ 'packing-recursion-lambda#2': [
+  { q: 'إيه اللي لازم يكون موجود في الدالة الـ Recursive عشان متفضلش تنادي نفسها للأبد؟', opts: ['حالة توقف (Base Case) بترجّع قيمة من غير ما تنادي نفسها', 'كلمة break في آخر الدالة', 'متغير عام بيعدّ النداءات', 'Decorator فوق الدالة'] },
+  { q: 'أي دالة من دول Recursive؟', opts: ['دالة بتنادي نفسها جوه جسمها', 'دالة بتنادي دالة تانية بس', 'دالة فيها لوب while', 'دالة من غير return'] }],
+ 'files-handling#4': [
+  { q: 'إيه اللي بتعمله f.close() بعد ما تخلص شغل على الملف؟', opts: ['بتقفل الملف وتحرّر الموارد وتتأكد إن الكتابة اتحفظت', 'بتمسح الملف من الجهاز', 'بتخفي الملف', 'بتنقل الملف لفولدر تاني'] }],
+ 'map-filter-reduce#2': [
+  { q: 'أي سطر بيستورد reduce صح؟', opts: ['from functools import reduce', 'import reduce', 'from math import reduce', 'from random import reduce'] }],
+ 'modules-packages#3': [
+  { q: 'عملت ملف tools.py جواه دالة اسمها calc في نفس فولدر ملفك الرئيسي. إزاي تستخدمها؟', opts: ['import tools ثم tools.calc()', 'include tools ثم calc()', 'open("tools.py") ثم calc()', 'pip install tools ضروري الأول'] }],
+ 'generators-decorators#3': [
+  { q: 'عندك دالة وعايز تضيف عليها طباعة قبل وبعد التنفيذ من غير ما تلمس جسمها. تستخدم إيه؟', opts: ['Decorator', 'Recursion', 'Lambda', 'متغير عام'] }],
+ 'generators-decorators#4': [
+  { q: 'أي دالة من دول Generator؟', opts: ['def f(): yield 1', 'def f(): return 1', 'def f(): print(1)', 'def f(): pass'] }],
+ 'collection-of-modules#2': [
+  { q: 'إيه اللي هيتطبع لو دالة من غير Docstring وعملت print(func.__doc__)؟', opts: ['None', 'Error', 'اسم الدالة', 'سطر فاضي بس'] }],
+ 'collection-of-modules#3': [
+  { q: 'لو Pylint قالتلك Your code has been rated at 8.50/10، يعني إيه؟', opts: ['تقييم جودة الكود 8.5 من 10 وفيه ملاحظات تحسّنها', 'الكود هيشتغل 8.5 ثانية', 'الكود فيه 8 أخطاء و 50 تحذير', 'الكود اتحذف 85%'] }],
+ 'collection-of-modules#4': [
+  { q: 'إزاي تستورد الكلاس Image من مكتبة Pillow؟', opts: ['from PIL import Image', 'import Pillow', 'from pillow import Image', 'import Image from PIL'] }],
+ 'error-handling-debugging#4': [
+  { q: 'في def f(x: int) -> str: إيه معنى -> str؟', opts: ['إشارة للقارئ إن الدالة المفروض ترجّع str، من غير ما تمنع التنفيذ', 'بتحوّل الناتج لـ str تلقائي', 'بتمنع أي نوع تاني من الرجوع', 'بتطبع الناتج على الشاشة'] }],
+ 'object-oriented-programming#6': [
+  { q: 'أي خيار من دول مثال على الـ Encapsulation؟', opts: ['تخزين الرصيد في attribute خاص وتغييره بس من خلال دوال زي deposit()', 'عمل كلاس بيورّث من كلاس تاني', 'عمل نسخة من الكائن', 'كتابة الكلاس في ملف لوحده'] }],
+ 'sqlite-database#0': [
+  { q: 'إيه أول خطوة قبل ما تنفّذ أي أمر SQL في بايثون؟', opts: ['الاتصال بقاعدة البيانات بـ sqlite3.connect()', 'commit()', 'fetchall()', 'close()'] }],
+ 'sqlite-database#1': [
+  { q: 'إيه الدالة اللي بتحفظ تغييرات INSERT / UPDATE / DELETE بشكل دائم؟', opts: ['commit()', 'fetchall()', 'cursor()', 'execute()'] }],
+ 'sqlite-database#4': [
+  { q: 'إيه فايدة علامة ? في cur.execute("select * from skills where name = ?", (name,))؟', opts: ['بتتعوّض بالقيمة بشكل آمن من غير دمج نصوص مباشر', 'بتخلي الأمر أسرع بس', 'بتعمل commit تلقائي', 'بتمسح الجدول'] }],
+ 'advanced-concepts#1': [
+  { q: 'أي موديول مناسب لقياس وقت تنفيذ سطر كود صغير؟', opts: ['timeit', 'math', 'random', 'os'] }],
+ 'advanced-concepts#2': [
+  { q: 'أي مستوى من مستويات الـ logging ده الأخطر؟', opts: ['CRITICAL', 'DEBUG', 'INFO', 'WARNING'] }],
+ 'advanced-concepts#3': [
+  { q: 'في unittest، أنهي دالة بتتأكد إن قيمتين متساويتين؟', opts: ['assertEqual', 'checkEqual', 'compare', 'equal'] }],
+ 'flask#1': [
+  { q: 'في Flask عايز ترجّع صفحة HTML اسمها index.html. أي سطر صح؟', opts: ['return render_template("index.html")', 'return render("index.html")', 'return html("index.html")', 'return open_page(index)'] }],
+ 'flask#2': [
+  { q: 'أي ملف من دول مكانه الصح فولدر static؟', opts: ['style.css', 'app.py', 'index.html', 'database.db'] }],
+ 'flask#4': [
+  { q: 'إيه اللي بتحطه في base.html عشان الصفحات الفرعية تملاه؟', opts: ['{% block content %}{% endblock %}', '{{ content }} بس', '<content></content>', 'import content'] }],
+ 'web-scraping#0': [
+  { q: 'إزاي تستورد webdriver من Selenium؟', opts: ['from selenium import webdriver', 'import webdriver from selenium', 'from webdriver import selenium', 'import selenium.chrome()'] }],
+ 'web-scraping#1': [
+  { q: 'أي سطر بيفتح متصفح كروم بـ Selenium؟', opts: ['driver = webdriver.Chrome()', 'driver = webdriver.open("chrome")', 'driver = Selenium.Chrome', 'driver = Chrome.start'] }],
+ 'web-scraping#2': [
+  { q: 'إيه اللي بيعمله driver.quit()؟', opts: ['بيقفل المتصفح اللي Selenium بتتحكم فيه', 'بيمسح الصفحة', 'بيحدّث الصفحة', 'بيطبع كود الصفحة'] }],
+ 'web-scraping#3': [
+  { q: 'إيه اللي بيرجّع كود الـ HTML بتاع الصفحة الحالية في Selenium؟', opts: ['driver.page_source', 'driver.get_html', 'driver.source()', 'driver.html'] }],
+ 'numpy#2': [
+  { q: 'أي حاجة من دول بتفرّق NumPy Array عن List العادية؟', opts: ['كل عناصرها من نفس النوع وبتتعامل مع العمليات على المصفوفة كلها مرة واحدة', 'بتقبل أنواع مختلفة جوه نفس المصفوفة', 'متتعدّلش أبدًا', 'بتتكتب من غير أقواس'] }],
+ 'virtual-environment#0': [
+  { q: 'ليه مش كويس تثبّت كل مكتبات كل المشاريع في بايثون واحدة عامة؟', opts: ['ممكن إصدارات المكتبات تتعارض بين المشاريع', 'لأن بايثون مبتقبلش أكتر من مكتبة', 'لأن ده بيمسح الكود', 'لأن المكتبات بتتحذف لوحدها'] }],
+ 'virtual-environment#3': [
+  { q: 'إيه اللي بيعمله الأمر pip freeze > requirements.txt؟', opts: ['بيكتب قايمة المكتبات المثبّتة وإصداراتها في ملف requirements.txt', 'بيجمّد البرنامج', 'بيحذف المكتبات', 'بيعمل بيئة افتراضية'] }],
+ 'command-line-course#0': [
+  { q: 'إيه الفرق بين الـ Terminal والـ Shell؟', opts: ['الـ Terminal هو النافذة اللي بتكتب فيها، والـ Shell هو اللي بيفهم الأوامر وينفّذها', 'الـ Shell هو النافذة والـ Terminal هو اللي بينفّذ الأوامر', 'مفيش فرق بينهم خالص', 'الـ Terminal لويندوز بس والـ Shell للينكس بس'] },
+  { q: 'إيه اللي بيفسّر الأمر اللي بتكتبه في الترمينال وبينفّذه؟', opts: ['الـ Shell', 'الـ Monitor', 'المتصفح', 'لوحة المفاتيح'] }],
+ 'command-line-course#1': [
+  { q: 'برنامج Cmder اللي بنستخدمه في كورس الـ Command Line هو؟', opts: ['برنامج Terminal بنكتب فيه الأوامر', 'لغة برمجة', 'محرر صور', 'متصفح ويب'] }]
+};
+/* form table: 'O' = the original static bank question, strings = generator names (QG[name]) */
+const QFORMS = {
+ 'introduction-and-variables': [['intro0'], ['O', 'ALT'], ['intro2'], ['intro3'], ['intro4'], ['intro5']],
+ 'strings-and-methods': [['str0'], ['str1'], ['str2'], ['str3'], ['str4'], ['str5', 'O'], ['str6']],
+ 'numbers-arithmetic-operators': [['num0'], ['num1'], ['num2'], ['num3'], ['num4'], ['num5']],
+ 'list-methods': [['list0'], ['list1'], ['list2'], ['list3', 'O'], ['list4'], ['list5'], ['list6']],
+ 'tuples-methods': [['tup0'], ['O', 'ALT'], ['tup2'], ['tup3'], ['tup4']],
+ 'set-dictionary-methods': [['set0'], ['set1', 'O'], ['set2'], ['set3'], ['set4', 'O'], ['set5']],
+ 'operators-type-conversion': [['op0'], ['op1'], ['op2'], ['op3'], ['op4', 'O', 'ALT'], ['op5']],
+ 'user-input-practice': [['inp0'], ['inp1'], ['inp2'], ['inp3']],
+ 'control-flow': [['cf0'], ['cf1'], ['cf2', 'O'], ['cf3'], ['cf4']],
+ 'loop-while-training': [['wh0'], ['wh1'], ['wh2'], ['wh3'], ['wh4']],
+ 'loop-for-training': [['for0'], ['for1'], ['for2'], ['for3'], ['for4', 'O'], ['for5']],
+ 'function': [['fn0'], ['fn1', 'O'], ['fn2'], ['fn3', 'O'], ['fn4'], ['fn5', 'O']],
+ 'packing-recursion-lambda': [['pk0'], ['pk1'], ['O', 'ALT'], ['pk3'], ['pk4']],
+ 'files-handling': [['file0'], ['file1', 'O'], ['file2'], ['file3'], ['O', 'ALT']],
+ 'built-in-functions': [['bi0'], ['bi1'], ['bi2'], ['bi3'], ['bi4', 'O'], ['bi5'], ['bi6']],
+ 'map-filter-reduce': [['mf0'], ['mf1'], ['O', 'ALT'], ['mf3'], ['mf4']],
+ 'modules-packages': [['mod0'], ['mod1'], ['mod2'], ['O', 'ALT'], ['mod4']],
+ 'date-time': [['dt0'], ['dt1'], ['dt2'], ['dt3', 'O']],
+ 'generators-decorators': [['gen0', 'O'], ['gen1'], ['gen2', 'O'], ['O', 'ALT'], ['O', 'ALT']],
+ 'collection-of-modules': [['col0', 'O'], ['col1', 'O'], ['O', 'ALT'], ['O', 'ALT'], ['O', 'ALT']],
+ 'error-handling-debugging': [['err0'], ['err1', 'O'], ['err2', 'O'], ['err3', 'O'], ['O', 'ALT']],
+ 'regular-expression': [['re0'], ['re1'], ['re2'], ['re3', 'O'], ['re4'], ['re5', 'O']],
+ 'object-oriented-programming': [['oop0'], ['oop1', 'O'], ['oop2', 'O'], ['oop3'], ['oop4'], ['oop5'], ['O', 'ALT']],
+ 'sqlite-database': [['O', 'ALT'], ['O', 'ALT'], ['sql2', 'O'], ['sql3'], ['O', 'ALT']],
+ 'advanced-concepts': [['adv0', 'O'], ['O', 'ALT'], ['O', 'ALT'], ['O', 'ALT']],
+ 'flask': [['fl0'], ['O', 'ALT'], ['O', 'ALT'], ['fl3', 'O'], ['O', 'ALT']],
+ 'web-scraping': [['O', 'ALT'], ['O', 'ALT'], ['O', 'ALT'], ['O', 'ALT']],
+ 'numpy': [['np0'], ['np1', 'O'], ['O', 'ALT'], ['np3'], ['np4']],
+ 'virtual-environment': [['O', 'ALT'], ['venv1'], ['venv2'], ['O', 'ALT']],
+ 'command-line-course': [['ALT'], ['ALT'], ['cmd2'], ['cmd3'], ['cmd4'], ['cmd5'], ['cmd6'], ['cmd7'], ['cmd8'], ['cmd9'], ['cmd10'], ['cmd11']]
+};
+const QCMD_V = [1, 2, 4, 4, 4, 4, 4, 5, 5, 6, 6, 8];
+function qNormOrig(qq) {
+    const opts = qq.opts.map((o, i) => ({ o: o, ok: i === qq.a }));
+    opts.sort((x, y) => (y.ok ? 1 : 0) - (x.ok ? 1 : 0));
+    return { q: qq.q, code: qq.code || '', opts: opts.map(x => x.o) };
+}
+/* Resolve every bank slot into a list of "forms" (functions or static objects) */
+function qFormsFor(slug, idx, qq) {
+    const spec = (QFORMS[slug] || [])[idx] || ['O'];
+    const out = [];
+    spec.forEach(s => {
+        if (s === 'O') { if (qq) out.push(qNormOrig(qq)); }
+        else if (s === 'ALT') (QALT[slug + '#' + idx] || []).forEach(a => out.push({ q: a.q, code: a.code || '', opts: a.opts }));
+        else if (QG[s]) out.push(QG[s]);
+    });
+    return out;
+}
+
+QUIZ_BANK['command-line-course'] = QCMD_V.map(v => ({ v: v, q: '', opts: [], a: 0 }));
+function qSeen(k) { return (state.qseen && state.qseen[k]) || 0; }
+function qNorm(o) { return JSON.stringify(o).replace(/\s+/g, ''); }
+function qValid(r) {
+    if (!r || !r.q || !r.opts || r.opts.length < 4) return false;
+    const s = {}; for (let i = 0; i < r.opts.length; i++) { const t = qNorm(r.opts[i]); if (s[t]) return false; s[t] = 1; }
+    return true;
+}
+function qBuild(ref) {
+    const forms = qFormsFor(ref.slug, ref.idx, ref.qq), id = ref.slug + '#' + ref.idx;
+    const order = shuffleArr(forms.map((f, i) => i)).sort((a, b) => qSeen(id + '/' + a) - qSeen(id + '/' + b));
+    for (let k = 0; k < order.length; k++) {
+        const fi = order[k], f = forms[fi];
+        for (let t = 0; t < 6; t++) {
+            let r = null; try { r = typeof f === 'function' ? f() : f; } catch (e) { r = null; }
+            if (qValid(r)) return { q: r.q, code: r.code || '', opts: r.opts, a: 0, v: ref.qq.v, id: id, form: fi };
+            if (typeof f !== 'function') break;
+        }
+    }
+    return null;
+}
+
 /* ---------- Cumulative review quizzes: every new day opens after a timed A/B/C/D quiz on all the days before it.
    The quiz grows with progress (more previous days = more questions, capped). Submitting unlocks the day
    regardless of score, then shows the numeric grade with per-question correction. ---------- */
@@ -4098,9 +5095,10 @@ function quizPoolForDay(d) {
         const g = [];
         pd.items.forEach(it => {
             const s = SECTION_BY_N[it.course][it.n];
-            (QUIZ_BANK[s.slug] || []).forEach(qq => { if (qq.v === it.n) g.push(qq); });
+            (QUIZ_BANK[s.slug] || []).forEach((qq, qi) => { if (qq.v === it.n) { const inst = qBuild({ slug: s.slug, idx: qi, qq: qq }); if (inst) g.push(inst); } });
         });
-        if (g.length) groups.push(shuffleArr(g));
+        // least-asked first (popped from the end), random among equals, so quizzes keep rotating fresh questions
+        if (g.length) groups.push(shuffleArr(g).sort((a, b) => qSeen(b.id) - qSeen(a.id)));
     }
     // interleave day groups, most recent day first: yesterday is always represented,
     // older days rotate in as the question budget allows (fresh shuffle every attempt)
@@ -4126,6 +5124,8 @@ function openQuiz(d) {
     const pool = quizPoolForDay(d);
     if (!pool.length) { state.quiz[d.key] = { s: 0, t: 0 }; save(); openDays[d.key] = true; renderPlan(); return; }
     const size = quizSize(d, pool);
+    pool.slice(0, size).forEach(qq => { state.qseen = state.qseen || {}; state.qseen[qq.id] = qSeen(qq.id) + 1; state.qseen[qq.id + '/' + qq.form] = qSeen(qq.id + '/' + qq.form) + 1; });
+    save();
     const qs = pool.slice(0, size).map(qq => ({ q: qq.q, code: qq.code || '', opts: shuffleArr(qq.opts.map((t, i) => (t && t.rows ? { rows: t.rows, ok: i === qq.a } : { t: t, ok: i === qq.a }))), sel: -1 }));
     quiz = { dayKey: d.key, day: d.day, qs: qs, left: size * QUIZ_SECONDS_PER_Q, total: size * QUIZ_SECONDS_PER_Q, tid: null, graded: false, score: 0 };
     renderQuiz();
@@ -4151,13 +5151,17 @@ function gradeQuiz() {
     if (quiz.tid) { clearInterval(quiz.tid); quiz.tid = null; }
     quiz.graded = true;
     quiz.score = quiz.qs.reduce((a, x) => a + (x.sel >= 0 && x.opts[x.sel].ok ? 1 : 0), 0);
+    // the day opens the moment the quiz is handed in: closing the result with X can never leave it locked
+    state.quiz[quiz.dayKey] = { s: quiz.score, t: quiz.qs.length };
+    save();
+    openDays[quiz.dayKey] = true;
+    renderPlan();
+    toast('اتفتح يوم ' + quiz.day + ' 🎉');
     renderQuiz();
 }
 function quizUnlock() {
     if (!quiz || !quiz.graded) return;
-    const dk = quiz.dayKey, dn = quiz.day;
-    state.quiz[dk] = { s: quiz.score, t: quiz.qs.length };
-    save();
+    const dk = quiz.dayKey;
     quiz = null;
     document.getElementById('quiz-zone').innerHTML = '';
     document.body.classList.remove('ez-noscroll');
@@ -4165,7 +5169,6 @@ function quizUnlock() {
     renderPlan();
     const el = document.getElementById('day-' + dk);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    toast('اتفتح يوم ' + dn + ' 🎉 بالتوفيق!');
 }
 function retryQuiz() {
     if (!quiz) return;
@@ -4174,9 +5177,11 @@ function retryQuiz() {
 }
 function closeQuiz() {
     if (quiz && quiz.tid) clearInterval(quiz.tid);
+    const dk = quiz && quiz.graded ? quiz.dayKey : null;
     quiz = null;
     document.getElementById('quiz-zone').innerHTML = '';
     document.body.classList.remove('ez-noscroll');
+    if (dk) { openDays[dk] = true; renderPlan(); const el = document.getElementById('day-' + dk); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 }
 function renderQuiz() {
     const z = document.getElementById('quiz-zone');
@@ -4211,9 +5216,9 @@ function renderQuiz() {
     });
     h += '</div><div class="ez-player-actions ez-qfoot">';
     if (!quiz.graded) h += '<button type="button" id="quiz-submit" class="ez-btn ez-btn-primary" onclick="gradeQuiz()" disabled>سلّم الاختبار ✓</button><span class="ez-player-note">لازم تجاوب على كل الأسئلة قبل التسليم</span>';
-    else h += '<button type="button" class="ez-btn ez-btn-primary" onclick="quizUnlock()">افتح يوم ' + num(quiz.day) + ' 🚀</button>' +
+    else h += '<button type="button" class="ez-btn ez-btn-primary" onclick="quizUnlock()">كمّل ليوم ' + num(quiz.day) + ' 🚀</button>' +
         '<button type="button" class="ez-btn ez-btn-ghost" onclick="retryQuiz()">أعد الاختبار 🔄</button>' +
-        '<span class="ez-player-note">اليوم بيفتح بمجرد التسليم مهما كانت الدرجة — راجع غلطك كويس 👆</span>';
+        '<span class="ez-player-note">اليوم اتفتح خلاص مهما كانت الدرجة — راجع غلطك كويس 👆</span>';
     h += '</div></div></div>';
     z.innerHTML = h;
 }
