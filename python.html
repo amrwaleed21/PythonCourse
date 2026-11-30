@@ -1513,6 +1513,10 @@ function normHist(h) {
     return out;
 }
 function normQA(a) {
+    // v8: unsubmitted attempts are never kept. Any pending attempt saved by an older build is dropped here (NOT graded).
+    return null;
+}
+function normQA_old(a) {
     // an unfinished quiz attempt (questions, option order, picks, deadline) so closing/reloading never re-rolls it
     if (!a || typeof a !== 'object' || typeof a.dayKey !== 'string' || !Array.isArray(a.qs) || !a.qs.length) return null;
     const dl = Number(a.deadline), tt = Number(a.total);
@@ -1953,7 +1957,7 @@ function dayQuizBar(d) {
         b += h ? '<button type="button" class="ez-btn ez-btn-ghost" onclick="openReview(\'' + k + '\')">👁 راجع الاختبار وإجاباتك</button>'
                : '<span class="ez-qbar-n">الدرجة بس متسجلة (اختبار قديم)</span>';
     } else {
-        const resume = state.qa && state.qa.dayKey === k;
+        const resume = false;
         b += '<span class="ez-qbar-t">🧪 اختبار يوم ' + num(d.day) + ' لسه ما اتحلش</span>' +
              '<button type="button" class="ez-btn ez-btn-primary" onclick="startDayQuiz(\'' + k + '\')">' + (resume ? 'كمّل الاختبار' : 'ابدأ الاختبار') + '</button>';
     }
@@ -5190,15 +5194,6 @@ function fmtSecs(s) { const m = Math.floor(s / 60), x = s % 60; return m + ':' +
 function openQuiz(d) {
     if (quiz && quiz.tid) clearInterval(quiz.tid);
     closePlayer();
-    const qa = state.qa;
-    if (qa && qa.dayKey === d.key && !quizDone(d.key)) {
-        // resume the very same attempt: same questions, same option order, same picks, same deadline
-        quiz = { dayKey: d.key, day: d.day, qs: qa.qs, left: Math.max(0, Math.round((qa.deadline - Date.now()) / 1000)), total: qa.total, deadline: qa.deadline, tid: null, graded: false, score: 0 };
-        renderQuiz();
-        if (quiz.left <= 0) { toast('خلص الوقت! اتصحّح الاختبار تلقائي ⏰'); gradeQuiz(); return; }
-        quiz.tid = setInterval(quizTick, 1000);
-        return;
-    }
     state.qa = null;
     const pool = quizPoolForDay(d);
     if (!pool.length) { state.quiz[d.key] = { s: 0, t: 0 }; state.open[d.key] = true; save(); openDays[d.key] = true; renderPlan(); return; }
@@ -5207,8 +5202,6 @@ function openQuiz(d) {
     save();
     const qs = pool.slice(0, size).map(qq => ({ q: qq.q, code: qq.code || '', opts: shuffleArr(qq.opts.map((t, i) => (t && t.rows ? { rows: t.rows, ok: i === qq.a } : { t: t, ok: i === qq.a }))), sel: -1 }));
     quiz = { dayKey: d.key, day: d.day, qs: qs, left: size * QUIZ_SECONDS_PER_Q, total: size * QUIZ_SECONDS_PER_Q, deadline: Date.now() + size * QUIZ_SECONDS_PER_Q * 1000, tid: null, graded: false, score: 0 };
-    state.qa = { dayKey: quiz.dayKey, day: quiz.day, total: quiz.total, deadline: quiz.deadline, qs: quiz.qs };
-    save();
     renderQuiz();
     quiz.tid = setInterval(quizTick, 1000);
 }
@@ -5219,10 +5212,14 @@ function quizTick() {
     if (tEl) { tEl.textContent = '⏱ ' + fmtSecs(Math.max(0, quiz.left)); tEl.classList.toggle('is-low', quiz.left <= 30); }
     if (quiz.left <= 0) { toast('خلص الوقت! اتصحّح الاختبار تلقائي ⏰'); gradeQuiz(); }
 }
+document.addEventListener('visibilitychange', function () {
+    // tab/app returned: if the time ran out while the page was hidden, discard the attempt (never auto-grade it)
+    if (document.hidden || !quiz || quiz.graded || quiz.review) return;
+    if (Date.now() >= quiz.deadline) { if (quiz.tid) clearInterval(quiz.tid); quiz = null; document.getElementById('quiz-zone').innerHTML = ''; document.body.classList.remove('ez-noscroll'); toast('الوقت خلص وانت برّه الصفحة، الاختبار اتلغى من غير درجة. ابدأه من الأول'); }
+});
 function quizSel(i, j) {
     if (!quiz || quiz.graded) return;
     quiz.qs[i].sel = j;
-    save();
     const qEl = document.querySelector('.ez-qq[data-i="' + i + '"]');
     if (qEl) qEl.querySelectorAll('.ez-qo').forEach((b, k) => b.classList.toggle('is-sel', k === j));
     const sb = document.getElementById('quiz-submit');
